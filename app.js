@@ -587,7 +587,7 @@ async function fusSaveNC(){const vi=LANG==='vi';if(!fusOn())return;const ext=S.e
  let r;try{r=await fusCall('saveNC',{name:base+'.'+ext,code:GCODE});}catch(e){r={ok:false,err:e.message};}toast(r.ok?((vi?'Đã lưu: ':'Saved: ')+r.path):r.err==='cancelled'?(vi?'Đã huỷ':'Cancelled'):('Fusion: '+(r.err||'error').split('\n')[0]));}
 async function fusZip(){const vi=LANG==='vi';toast(vi?'Đang đóng gói add-in…':'Packing the add-in…');
  const files=['index.html','app.js','engine.js','solid.js','simwasm.js','opsref.js','lessons.js','manifest.json','icon-192.png','icon-512.png','icon-180.png'],F=[];
- try{const py=await (await fetch('fusion/MiniCAM.py',{cache:'no-store'})).text();if(!/def run\(/.test(py))throw new Error('MiniCAM.py');F.push({name:'MiniCAM/MiniCAM.py',data:new TextEncoder().encode(py)});
+ try{let py='';for(const u of['fusion/MiniCAM.py.txt','fusion/MiniCAM.py']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){py=await r.text();if(/def run\(/.test(py))break;}}catch(_){}}if(!/def run\(/.test(py))throw new Error('MiniCAM.py');F.push({name:'MiniCAM/MiniCAM.py',data:new TextEncoder().encode(py)});
   F.push({name:'MiniCAM/MiniCAM.manifest',data:new TextEncoder().encode(JSON.stringify({autodeskProduct:'Fusion360',type:'addin',id:'6f1c2d4e-8a3b-4c5d-9e7f-0a1b2c3d4e5f',author:'Ryan Nguyen',description:{'':'MINI CAM — DXF / STL to G-code inside Fusion 360'},version:APP_VER,runOnStartup:true,supportedOS:'windows|mac',editEnabled:true},null,1))});
   for(const f of files){try{const b=await (await fetch(f,{cache:'no-store'})).arrayBuffer();F.push({name:'MiniCAM/app/'+f,data:new Uint8Array(b)});}catch(_){}}
   // toolbar icons for Fusion (16 / 32 / 64 px), drawn from the app icon
