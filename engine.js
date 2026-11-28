@@ -576,14 +576,43 @@ function regionLoops(feat,ctx,expand){
 }
 function fieldH(loops,r){const b=[1e18,1e18,-1e18,-1e18];loops.forEach(p=>bbox(p,b));const ext=Math.max(b[2]-b[0],b[3]-b[1]);return Math.max(ext/900,Math.min(ext/320,r/3));}
 
+/* trochoidal pass along a closed loop: circles of radius rt whose centres advance `pitch` per loop
+   (centre line = the loop). Keeps radial engagement near `pitch` where the loop would be a full-width slot. */
+/* round the sharp corners of a clearing ring. With radius = distance still left to the wall, consecutive rings
+   become parallel in the corners too, so the radial engagement stays ≈ step-over instead of spiking. */
+function filletRing(lp,rho,fd,L){if(rho<1e-3||lp.length<4)return lp;let P=rdpClosed(lp,Math.max(fd.h*0.6,2e-4));
+  // iso-lines cut sharp corners into tiny chamfers: rebuild the true corner from the two long neighbouring edges
+  {const sh=fd.h*4;for(let pass=0;pass<2&&P.length>4;pass++){const Q=[];const m=P.length;let skip=-1;for(let i=0;i<m;i++){if(i===skip)continue;const b=P[i],c=P[(i+1)%m];if(i+1<m&&dist(b,c)<sh){const a=P[(i-1+m)%m],d=P[(i+2)%m];const r1=[b[0]-a[0],b[1]-a[1]],r2=[d[0]-c[0],d[1]-c[1]],den=r1[0]*r2[1]-r1[1]*r2[0];
+      if(Math.abs(den)>1e-12&&dist(a,b)>sh&&dist(c,d)>sh){const t=((c[0]-a[0])*r2[1]-(c[1]-a[1])*r2[0])/den,X=[a[0]+r1[0]*t,a[1]+r1[1]*t];if(dist(X,b)<sh*2){Q.push(X);skip=i+1;continue;}}}Q.push(b);}P=Q;}}
+  const n=P.length;if(n<3)return lp;const out=[];
+  for(let i=0;i<n;i++){const a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];const l1=dist(a,b),l2=dist(b,c);if(l1<1e-9||l2<1e-9){out.push(b);continue;}
+    const ux=(b[0]-a[0])/l1,uy=(b[1]-a[1])/l1,vx=(c[0]-b[0])/l2,vy=(c[1]-b[1])/l2;const cr=ux*vy-uy*vx,dt=ux*vx+uy*vy,phi=Math.atan2(Math.abs(cr),dt);
+    if(phi<0.35){out.push(b);continue;}const tn=Math.tan(phi/2);let t=rho*tn;t=Math.min(t,0.45*l1,0.45*l2);const rr=t/tn;if(rr<1e-3){out.push(b);continue;}
+    const s1=[b[0]-ux*t,b[1]-uy*t],sg=cr>0?1:-1,cx=s1[0]-uy*sg*rr,cy=s1[1]+ux*sg*rr;const a0=Math.atan2(s1[1]-cy,s1[0]-cx),m=Math.max(2,Math.ceil(phi/0.15));
+    const mid=[cx+rr*Math.cos(a0+sg*phi/2),cy+rr*Math.sin(a0+sg*phi/2)];if(fd.sample(mid[0],mid[1])<L-fd.h){out.push(b);continue;}// only round corners that move away from the wall
+    for(let k=0;k<=m;k++){const an=a0+sg*phi*k/m;out.push([cx+rr*Math.cos(an),cy+rr*Math.sin(an)]);}}
+  return out;}
+function trochoidLoop(mb,lp,z,f,rt,pitch,dir){const P=lp.concat([lp[0]]);const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+dist(P[i-1],P[i]));const T=cum[cum.length-1];if(T<1e-6)return;
+  let seg=0;const at=s=>{s=Math.max(0,Math.min(T,s));while(seg>0&&cum[seg]>s)seg--;while(seg<P.length-2&&cum[seg+1]<s)seg++;const a=P[seg],b=P[seg+1],L=(cum[seg+1]-cum[seg])||1e-9,u=(s-cum[seg])/L;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(b[0]-a[0])/L,(b[1]-a[1])/L];};
+  const loops=Math.max(1,Math.ceil(T/pitch)),K=16;
+  for(let l=0;l<=loops;l++)for(let k=0;k<K;k++){if(l===loops&&k>0)break;const th=k/K*TAU,c=at((l+k/K)*T/loops);const nx_=-c[3]*dir,ny_=c[2]*dir;
+    // point on the circle: starts behind the centre, sweeps ahead along one side and back along the other
+    const a=-Math.cos(th),b=Math.sin(th);mb.feed(c[0]+rt*(a*c[2]+b*nx_),c[1]+rt*(a*c[3]+b*ny_),z,f);}
+  const e=at(T);mb.feed(e[0],e[1],z,f);}
+function loopDir(lp){let a=0;for(let i=0;i<lp.length;i++){const p=lp[i],q=lp[(i+1)%lp.length];a+=p[0]*q[1]-q[0]*p[1];}return a>=0?1:-1;}
 function genClear(op,ctx,mb,W){
   const tl=ctx.tool,r=tl.dia/2,leave=op.leave||0,step=Math.min(Math.max(op.woc,r*0.05),r*0.95);
   const loops=regionLoops(ctx.feat,ctx,tl.dia+0.1);if(!loops){W.push('feature');return;}
   const fd=makeField(loops,fieldH(loops,r));
+  // light step-over (HSM / adaptive): the first lap of each region would be a full-width slot at full depth — open it with a trochoidal pass instead
+  const light=step<r*0.8&&op.troch!==false,slotF=Math.round(op.feed*(op.slotFeed||0.5)*10)/10;let warnedSlot=false;
+  const openRing=(lp,L,z)=>{const rt=Math.min(r*0.6,Math.max(step*2,r*0.35),L-(r+leave)-0.003);if(rt>=Math.max(r*0.15,0.006)){trochoidLoop(mb,lp,z,op.feed,rt,step,loopDir(lp));return;}
+    // no room for loops: cut the slot at reduced feed
+    for(const q of cornerPts(lp,r,slotF,1))mb.feed(q[0],q[1],z,slotF);mb.feed(lp[0][0],lp[0][1],z,slotF);if(!warnedSlot&&op.doc>tl.dia){W.push('slot');warnedSlot=true;}};
   const levels=[];for(let L=r+leave;L<fd.fmax-1e-6;L+=step)levels.push(L);
   if(!levels.length){W.push('tooBig');return;}
   const sr=ctx.stockRect;const inStock=p=>p.some(q=>q[0]>sr[0]-r&&q[0]<sr[2]+r&&q[1]>sr[1]-r&&q[1]<sr[3]+r);
-  const rings=[];for(let k=levels.length-1;k>=0;k--){for(const lp of iso(fd,levels[k],ctx.tol)){if(ctx.feat.kind==='profile'&&!inStock(lp))continue;rings.push({L:levels[k],lp});}}
+  const rings=[];for(let k=levels.length-1;k>=0;k--){for(const lp of iso(fd,levels[k],ctx.tol)){if(ctx.feat.kind==='profile'&&!inStock(lp))continue;rings.push({L:levels[k],lp:op.smooth===false?lp:filletRing(lp,levels[k]-(r+leave),fd,levels[k])});}}
   if(!rings.length){W.push('nothing');return;}
   const R=op.zTop+ctx.retract,ang=(op.ramp||2)*D2R;let zPrev=op.zTop;
   for(const z of layers(op.zTop,op.zBot,op.doc)){
@@ -598,9 +627,9 @@ function genClear(op,ctx,mb,W){
       if(pos&&enclosesCut&&dist(pos,lp[0])<r*4&&lineSafe(fd,pos,lp[0],it.L)){mb.feed(lp[0][0],lp[0][1],z,op.feed);cutLoopFrom(mb,lp,0,z,op.feed,r,ck);}
       else{const zs=Math.min(R,zPrev+0.02);let done=false;
         if(op.entry==='helix'){if(!it.hx)it.hx=localMax(fd,it.lp);const rh=Math.min(r*0.8,it.hx.v-(r+leave)-0.003);
-          if(rh>=Math.max(0.12*r,0.008)){const c=it.hx.c;lp=rotateTo(it.lp,c);mb.retract(pos?R:ctx.clear);mb.rapid(c[0]+rh,c[1]);mb.rapid(null,null,zs);helixAt(mb,c,rh,zs,z,ang,op.plunge>op.feed*0.5?op.plunge:op.feed*0.6);mb.feed(lp[0][0],lp[0][1],z,op.feed);cutLoopFrom(mb,lp,0,z,op.feed,r,ck);done=true;}}
-        if(!done&&op.entry==='plunge'){mb.retract(pos?R:ctx.clear);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,zs);mb.feed(null,null,z,op.plunge);cutLoopFrom(mb,lp,0,z,op.feed,r,ck);done=true;}
-        if(!done){mb.retract(pos?R:ctx.clear);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,zs);const si=rampLoop(mb,lp,zs,z,ang,op.feed,op.plunge);cutLoopFrom(mb,lp,si,z,op.feed,r,ck);lp=lp.slice(si).concat(lp.slice(0,si));}}
+          if(rh>=Math.max(0.12*r,0.008)){const c=it.hx.c;lp=rotateTo(it.lp,c);mb.retract(pos?R:ctx.clear);mb.rapid(c[0]+rh,c[1]);mb.rapid(null,null,zs);helixAt(mb,c,rh,zs,z,ang,op.plunge>op.feed*0.5?op.plunge:op.feed*0.6);mb.feed(lp[0][0],lp[0][1],z,light?slotF:op.feed);if(light)openRing(lp,it.L,z);else cutLoopFrom(mb,lp,0,z,op.feed,r,ck);done=true;}}
+        if(!done&&op.entry==='plunge'){mb.retract(pos?R:ctx.clear);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,zs);mb.feed(null,null,z,op.plunge);if(light)openRing(lp,it.L,z);else cutLoopFrom(mb,lp,0,z,op.feed,r,ck);done=true;}
+        if(!done){mb.retract(pos?R:ctx.clear);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,zs);const si=rampLoop(mb,lp,zs,z,ang,op.feed,op.plunge);lp=lp.slice(si).concat(lp.slice(0,si));if(light)openRing(lp,it.L,z);else cutLoopFrom(mb,lp,0,z,op.feed,r,ck);}}
       cut.push(lp);pos=lp[0];
     }
     mb.retract(R);zPrev=z;
@@ -960,6 +989,9 @@ function genDeburr5(op,ctx,mb,W){
     for(const [tp,bc] of pts)mb.o.push({g:1,x:tp[0],y:tp[1],z:tp[2],b:bc.B,c:bc.C,f:op.feed});mb.o.push({g:0,x:pts[n][0][0],y:pts[n][0][1],z:ctx.clear});mb.p=[pts[n][0][0],pts[n][0][1],ctx.clear];}
   mb.o.push({t:'tcpc',on:false});}
 
+/* how far the stock reaches beyond a part outline (largest distance from the outline to stock material) */
+function stockExcess(loop,sr){const dl=q=>{let b=1e18;for(let i=0;i<loop.length;i++){const a=loop[i],c=loop[(i+1)%loop.length],dx=c[0]-a[0],dy=c[1]-a[1],l=dx*dx+dy*dy;let t=l?((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l:0;t=t<0?0:t>1?1:t;b=Math.min(b,Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy));}return b;};
+  let E=0;const W_=sr[2]-sr[0],H_=sr[3]-sr[1],n=Math.max(8,Math.ceil((W_+H_)*2/0.05));for(let k=0;k<n;k++){const u=k/n*2*(W_+H_);let q;if(u<W_)q=[sr[0]+u,sr[1]];else if(u<W_+H_)q=[sr[2],sr[1]+u-W_];else if(u<2*W_+H_)q=[sr[2]-(u-W_-H_),sr[3]];else q=[sr[0],sr[3]-(u-2*W_-H_)];if(!pip(q,loop))E=Math.max(E,dl(q));}return E;}
 function genOp(op,ctx){
   const mb=new MB(ctx.clear);mb.p=ctx.pos?ctx.pos.slice():[0,0,ctx.clear];const W=[];
   try{
@@ -976,7 +1008,9 @@ function genOp(op,ctx){
       case 'rotFinish':genRotFinish(op,ctx,mb,W);break;
       case 'flow5':genFlow5(op,ctx,mb,W);break;
       case 'deburr5':genDeburr5(op,ctx,mb,W);break;
-      case 'contour':{const n=Math.max(1,Math.round(op.rings||1)),st=Math.max(op.woc||ctx.tool.dia*0.75,0.005);for(let k=n-1;k>=0;k--)genContour(op,ctx,mb,W,ctx.tool.dia/2+(op.leave||0)+k*st,layers(op.zTop,op.zBot,op.doc));break;}
+      case 'contour':{let n=Math.max(1,Math.round(op.rings||1));const st=Math.max(op.woc||ctx.tool.dia*0.75,0.005);
+        // outside profile with a light step-over: add rings so the first pass starts in air and every pass takes ≈ WOC
+        if(ctx.feat&&ctx.feat.kind==='profile'&&op.autoRings!==false&&st<ctx.tool.dia*0.5&&ctx.feat.loop){const E=stockExcess(ctx.feat.loop,ctx.stockRect),need=Math.ceil((E-(op.leave||0))/st-1e-6);if(need>n){if(need>30)W.push('heavyStock');n=Math.min(30,need);}}for(let k=n-1;k>=0;k--)genContour(op,ctx,mb,W,ctx.tool.dia/2+(op.leave||0)+k*st,layers(op.zTop,op.zBot,op.doc));break;}
       case 'chamfer':{const tl=ctx.tool,a=(tl.tipAngle||90)/2*D2R,c=op.chamfer||0.02,e=0.02,rho=(tl.tipDia||0)/2+e*Math.tan(a);
         if(ctx.feat.kind==='holes'){genHoles(Object.assign({},op,{type:'chamferHole'}),ctx,mb,W);break;}
         genContour(op,ctx,mb,W,rho,[op.zTop-(c/Math.tan(a)+e)]);break;}
