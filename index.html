@@ -534,6 +534,21 @@ html[data-shell=panel] .opi{background:#1c1d20!important;border:1px solid #2c2e3
 html[data-shell=panel] .opi svg{stroke:#ffb020!important}
 html[data-shell=panel] .opi em{background:#ffb020!important;color:#08090b!important;border-radius:3px!important}
 html[data-shell=panel] .orow.on{background:#1a1b1e!important;box-shadow:inset 3px 0 0 #ffb020}
+
+/* Cad / Cam view column */
+.vcol{flex-direction:column!important;gap:6px!important;flex-wrap:nowrap!important;z-index:4}
+.vcol .mini,.vtools .btn{display:grid;place-items:center}
+.vcol .mini.on,.vtools .btn.on{background:var(--acc)!important;color:var(--onacc,#14171b)!important;border-color:var(--acc)!important}
+.vsep{display:block;height:1px;margin:2px 6px;background:var(--line)}
+.vtools .vsep{margin:4px 6px}
+.wsmain .ins3d.full{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;right:0!important;top:0!important;border-radius:inherit!important;border:0!important;z-index:2;background:var(--canvas,#0b0e11)!important;box-shadow:none!important}
+.wsmain .ins3d.full canvas{width:100%;height:100%;display:block}
+.wsmain .ins3d.full .v3bar{left:10px;right:auto;bottom:auto;top:10px;gap:4px;display:flex!important}
+.wsmain .ins3d.full .v3bar button{font-size:12px;padding:6px 10px}
+.wsmain .ins3d.full #cad3i{position:absolute;left:10px;bottom:84px}
+.cad .crail,.ws.cad .crail{z-index:5}
+.cam3c{position:absolute;inset:0;width:100%;height:100%;z-index:2;background:var(--canvas,#0b0e11);touch-action:none}
+.cam3c[hidden]{display:none}
 </style>
 </head>
 <body>
