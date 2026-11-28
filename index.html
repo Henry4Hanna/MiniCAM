@@ -549,6 +549,27 @@ html[data-shell=panel] .orow.on{background:#1a1b1e!important;box-shadow:inset 3p
 .cad .crail,.ws.cad .crail{z-index:5}
 .cam3c{position:absolute;inset:0;width:100%;height:100%;z-index:2;background:var(--canvas,#0b0e11);touch-action:none}
 .cam3c[hidden]{display:none}
+
+/* tool groups: a row of groups (5 in view, swipe for more), the open group above */
+.crs{display:flex;flex-direction:column;gap:4px}
+.crail .fly{z-index:6}
+.camrail{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;flex-direction:row!important;transform:none!important;max-width:none!important}
+.camrail .fly{left:0!important;right:0!important;top:auto!important;bottom:calc(100% + 8px)!important;grid-template-columns:repeat(auto-fill,minmax(64px,1fr))!important;justify-content:stretch}
+.camrail .fly .rb,.camrail .fly .rb{width:auto!important;height:auto!important;min-height:58px;padding:4px 2px}
+.camrail .fly .rb svg{width:30px;height:30px}
+.camrail .crs,.crail .crs{flex:1;min-width:0}
+.camrail .crs{flex-direction:row;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.camrail .crs::-webkit-scrollbar{display:none}
+.camrail .cgrp{flex:0 0 calc((100% - 16px)/5);scroll-snap-align:start;position:static}
+.camrail .cgrp>.rb{width:100%!important}
+.rb.dim{opacity:.38}
+@media(max-width:899px){
+ .crail .crs{flex-direction:row;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+ .crail .crs::-webkit-scrollbar{display:none}
+ .crail .cgrp{flex:0 0 calc((100% - 16px)/5);scroll-snap-align:start}
+ .crail .cgrp>.rb{width:100%!important}
+}
+@media(min-width:900px){.camrail .cgrp{flex:0 0 auto}.camrail .cgrp>.rb{width:64px!important}}
 </style>
 </head>
 <body>
