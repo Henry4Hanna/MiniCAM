@@ -35,7 +35,7 @@ header.top{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:a
 .brand{grid-area:brand;display:flex;align-items:center;gap:10px}
 .lg{width:40px;height:40px;border-radius:11px;display:block;box-shadow:0 4px 12px rgb(36 87 214/.3)}.lg svg{display:block}.grad{color:#ff6a13}
 .bt{display:grid;line-height:1.05}.bt b{font:700 19px/1.05 "Barlow Semi Condensed",Barlow,system-ui,sans-serif}.bt small{font-size:11.5px;color:var(--mut);font-weight:600}.bt .by{font-size:10.5px;font-weight:500}
-#langSeg{grid-area:lang}
+#langSeg{grid-area:lang}.hdrR{grid-area:lang;display:flex;gap:6px;align-items:center;justify-self:end}.hdrR #langSeg{grid-area:auto}#unitSeg{flex-wrap:nowrap;flex:none}#unitSeg button{padding:0 9px}
 .mtypes{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mtypes::-webkit-scrollbar{display:none}.mtypes button{flex:0 0 auto;display:flex;align-items:center;gap:5px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--ink,inherit);font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}.mtypes button svg{width:17px;height:17px}.mtypes button.on{background:var(--mc);border-color:var(--mc);color:#fff}
 .ctx{grid-area:ctx;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .ctxc{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px 6px 6px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
@@ -263,7 +263,7 @@ html.dk .lpic,html.dk .oref figure{filter:invert(.9) hue-rotate(180deg) saturate
 .fxmore{margin-top:6px}.fxmore>summary{cursor:pointer;padding:8px;font-size:13.5px;font-weight:600;color:var(--mut)}
 .mtypes button.on{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--onacc)!important}
 
-@media(max-width:899px){body.ws-on .mtypes{display:none}body.ws-on header.top{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:6px;gap:6px}body.ws-on .ctxc{min-height:42px;padding:3px 8px 3px 4px}body.ws-on .ctxc .ic{width:32px;height:32px}body.ws-on .cv small{display:none}body.ws-on .cv b{font-size:13.5px;-webkit-line-clamp:1}body.ws-on .bt small{display:none}body.ws-on .wshead{margin-bottom:6px}body.ws-on .wshead h1{font-size:18px}}
+@media(max-width:899px){body.ws-on .mtypes{display:none}body.ws-on header.top{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:6px;gap:6px}body.ws-on .bt small{display:none}body.ws-on .wshead{margin-bottom:6px}body.ws-on .wshead h1{font-size:18px}}
 
 /* page title: description folds behind "?" */
 .hbtn{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:8px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--mut);font:700 13px Inter,system-ui,sans-serif;vertical-align:4px;cursor:pointer}.hbtn.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
@@ -582,6 +582,12 @@ body.dragging-op{overscroll-behavior:none}
 .tgg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.tgl{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#8b949e);min-width:68px}
 .tgc{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line,#30363d);background:transparent;color:var(--mut,#9aa4ae);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tgc svg{width:14px;height:14px;display:none}.tgc.on{background:color-mix(in srgb,var(--acc,#ff7a1a) 16%,transparent);border-color:color-mix(in srgb,var(--acc,#ff7a1a) 60%,transparent);color:var(--txt,#e6edf3)}.tgc.on svg{display:block;color:var(--acc,#ff7a1a)}
+.tlg{margin-top:10px}.tlg .tgl{display:block;margin-bottom:6px}.tlrow{display:flex;flex-wrap:wrap;gap:6px}.tlrow .tgc{height:30px;padding:0 10px;font-size:12.5px}.tlrow .tgc svg{display:block;color:var(--acc,#ff7a1a)}details.tlib>summary::-webkit-details-marker{display:none}details.tlib>summary{list-style:none}
+.fsplay{display:none!important}.view.maxi .fsplay{display:flex!important;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));gap:6px;flex-wrap:nowrap;white-space:nowrap;max-width:calc(100% - 20px);align-items:center;background:color-mix(in srgb,var(--panel,#1c2128) 88%,transparent);border:1px solid var(--line,#30363d);border-radius:18px;padding:6px 10px;backdrop-filter:blur(8px)}.fsplay .ib{width:42px;height:42px;flex:none}.fsplay .fsspd{width:64px;flex:none}
+.ovl.bl .pill:empty{display:none}
+@media(max-width:430px){.hdrR{gap:4px}.hdrR .seg{padding:2px}.hdrR .seg button{padding:0 7px!important;min-height:34px;font-size:13px}}.ctxc .cv b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#undoBar{flex-wrap:nowrap}@media(max-width:430px){#undoBar .mini{width:30px!important;height:30px!important}}
+@media(max-width:430px){.ctxc{gap:7px;padding-right:6px}.ctxc .ic{width:34px;height:34px}.ctxc .cv b{font-size:13.5px}.ctxc .chev{width:16px;height:16px;flex:none}}
 </style>
 </head>
 <body>
@@ -595,7 +601,7 @@ body.dragging-op{overscroll-behavior:none}
  </div>
  <div class="row" id="undoBar" style="gap:4px;margin-right:6px"><button class="mini" id="btnUndo" title="Undo (Ctrl+Z)" style="width:34px;height:34px;border-radius:10px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button><button class="mini" id="btnRedo" title="Redo (Ctrl+Y)" style="width:34px;height:34px;border-radius:10px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button></div>
  <button class="chipb" id="unitChip" aria-label="in / mm"></button>
- <div class="seg" id="langSeg"><button data-l="vi">VI</button><button data-l="en">EN</button></div>
+ <div class="hdrR"><div class="seg" id="unitSeg"><button data-hu="in">IN</button><button data-hu="mm">MM</button></div><div class="seg" id="langSeg"><button data-l="vi">VI</button><button data-l="en">EN</button></div></div>
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main id="main"></main>
