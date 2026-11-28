@@ -65,10 +65,13 @@ function circlePts(c,tol){const p=arcPts(c.x,c.y,c.r,0,TAU,tol||0.0005);p.pop();
 /* raw geometry in drawing units -> {loops,circles,opens} */
 function buildGeom(parsed,tol){
   const closed=[],open=[];let anyD=false;for(const p of parsed.pieces){const a=p.pts.slice();if(p.depth!==undefined){a.d=p.depth;anyD=true;}(p.closed?closed:open).push(a);}
-  const opens=[];for(const c of chain(open,tol*4)){if(c.closed)closed.push(c.pts);else opens.push(c.pts);}
+  let opens=[];for(const c of chain(open,tol*4)){if(c.closed)closed.push(c.pts);else opens.push(c.pts);}
+  // heal small gaps: chains whose ends nearly meet (bad DXF export, missed snap) are joined and closed
+  let healed=0;if(opens.length&&parsed.heal!==false){const b=[1e18,1e18,-1e18,-1e18];parsed.pieces.forEach(p=>bbox(p.pts,b));const ext=Math.max(b[2]-b[0],b[3]-b[1]);const ht=Math.max(tol*8,ext*0.004);
+    const again=[];for(const c of chain(opens,ht)){if(c.closed&&c.pts.length>2){closed.push(c.pts);healed++;}else again.push(c.pts);}opens=again;}
   const loops=[],ld=[],circles=parsed.circles.map(c=>({...c}));
   for(let p0 of closed){const d=p0.d;let p=dedupe(p0,tol);if(p.length<3)continue;const c=asCircle(p,tol);if(c){if(d!==undefined)c.depth=d;circles.push(c);}else{loops.push(p);ld.push(d);}}
-  const g={loops,circles,opens};if(anyD)g.ld=ld;return g;
+  const g={loops,circles,opens};if(healed)g.healed=healed;if(anyD)g.ld=ld;return g;
 }
 function scaleGeom(g,s,dx,dy){const f=q=>[q[0]*s+dx,q[1]*s+dy];const o={loops:g.loops.map(p=>p.map(f)),circles:g.circles.map(c=>{const n={x:c.x*s+dx,y:c.y*s+dy,r:c.r*s};if('depth' in c)n.depth=c.depth==null?null:c.depth*s;if(c.cb)n.cb=1;return n;}),opens:g.opens.map(p=>p.map(f))};if(g.ld)o.ld=g.ld.map(d=>d===undefined?undefined:d==null?null:d*s);if(g.thick)o.thick=g.thick*s;return o;}
 function geomBox(g){const b=[1e18,1e18,-1e18,-1e18];g.loops.forEach(p=>bbox(p,b));g.opens.forEach(p=>bbox(p,b));g.circles.forEach(c=>bbox([[c.x-c.r,c.y-c.r],[c.x+c.r,c.y+c.r]],b));return b[0]>b[2]?[0,0,0,0]:b;}

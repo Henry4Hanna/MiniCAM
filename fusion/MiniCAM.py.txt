@@ -1,7 +1,7 @@
 # MINI CAM for Autodesk Fusion 360 — by Ryan Nguyen
 # Opens MINI CAM in a docked palette. The app can pull the selected sketch / profile / flat face as DXF,
 # the selected body (or the whole design) as STL, and save the posted G-code next to your files.
-import adsk.core, adsk.fusion, traceback, os, json, tempfile
+import adsk.core, adsk.fusion, traceback, os, sys, json, tempfile
 
 _app = None
 _ui = None
@@ -10,6 +10,8 @@ CMD_ID = 'MiniCAM_Show'
 PAL_ID = 'MiniCAM_Palette'
 PANELS = ('SolidScriptsAddinsPanel', 'CAMScriptsAddinsPanel')
 HERE = os.path.dirname(os.path.realpath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 
 
 def _design():
@@ -133,6 +135,10 @@ class _FromHTML(adsk.core.HTMLEventHandler):
                 r = _get_stl()
             elif act == 'saveNC':
                 r = _save_nc(data)
+            elif act == 'job':
+                import MiniCAMJob
+                MiniCAMJob.build_job(data, _app, _ui)
+                r = {'ok': True}
             else:
                 r = {'ok': False, 'err': 'unknown action ' + act}
             a.returnData = json.dumps(r)
