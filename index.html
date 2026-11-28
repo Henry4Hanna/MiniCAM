@@ -574,6 +574,11 @@ html[data-shell=panel] .orow.on{background:#1a1b1e!important;box-shadow:inset 3p
 .bt .pgname{display:block;color:var(--acc);font-weight:700;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase;line-height:1.2}
 html:is([data-shell=ez],[data-shell=panel]) .bt .pgname{display:none}
 body.ws-on .bt small.pgname,body.ws-on .bt small.by{display:block}
+
+.orow,.op>.oph{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dragrow{position:relative;z-index:20;box-shadow:0 12px 30px rgb(0 0 0/.45);background:var(--panel2)!important;outline:2px solid var(--acc);border-radius:10px;transition:none!important}
+.dropabove{box-shadow:inset 0 3px 0 var(--acc)}
+body.dragging-op{overscroll-behavior:none}
 </style>
 </head>
 <body>

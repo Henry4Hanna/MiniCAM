@@ -785,13 +785,13 @@ function genZigzag(op,ctx,mb,W){
   const tl=ctx.tool,r=tl.dia/2,L=r+(op.leave||0),step=Math.min(Math.max(op.woc,r*0.1),r*1.6);const loops=regionLoops(ctx.feat,ctx,tl.dia+0.1);if(!loops){W.push('feature');return;}
   const fd=makeField(loops,fieldH(loops,r));if(fd.fmax<=L){W.push('tooBig');return;}const R=op.zTop+ctx.retract;const b=bbox(loops[0]);
   const rows=[];for(let y=b[1]+L;y<=b[3]-L+1e-9;y+=step)rows.push(y);
-  for(const z of layers(op.zTop,op.zBot,op.doc)){let fwd=true,pos=null;
+  let zp=op.zTop;for(const z of layers(op.zTop,op.zBot,op.doc)){let fwd=true,pos=null;
     for(const y of rows){const runs=[];let s=null;for(let x=b[0];x<=b[2]+1e-9;x+=fd.h*0.5){const ok=fd.sample(x,y)>=L;if(ok&&s==null)s=x;if(!ok&&s!=null){runs.push([s,x-fd.h*0.5]);s=null;}}if(s!=null)runs.push([s,b[2]]);
       const rr=fwd?runs:runs.slice().reverse().map(q=>[q[1],q[0]]);
-      for(const q of rr){const a=[q[0],y],c=[q[1],y];if(pos&&dist(pos,a)<step*2.5&&lineSafe(fd,pos,a,L))mb.feed(a[0],a[1],z,op.feed);else{mb.retract(R);mb.rapid(a[0],a[1]);mb.rapid(null,null,z+0.05);mb.feed(null,null,z,op.plunge);}mb.feed(c[0],c[1],z,op.feed);pos=c;}fwd=!fwd;}
+      for(const q of rr){const a=[q[0],y],c=[q[1],y];if(pos&&dist(pos,a)<step*2.5&&lineSafe(fd,pos,a,L))mb.feed(a[0],a[1],z,op.feed);else{mb.retract(R);mb.rapid(a[0],a[1]);mb.rapid(null,null,zp+0.05);mb.feed(null,null,z,op.plunge);}mb.feed(c[0],c[1],z,op.feed);pos=c;}fwd=!fwd;}
     // cleanup ring
-    for(const lp of iso(fd,L,ctx.tol)){mb.retract(R);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,z+0.05);mb.feed(null,null,z,op.plunge);cutLoopFrom(mb,lp,0,z,op.feed,r,op.corner==null?0.6:op.corner);}
-    mb.retract(R);}
+    for(const lp of iso(fd,L,ctx.tol)){mb.retract(R);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,zp+0.05);mb.feed(null,null,z,op.plunge);cutLoopFrom(mb,lp,0,z,op.feed,r,op.corner==null?0.6:op.corner);}
+    mb.retract(R);zp=z;}
   mb.retract(ctx.clear);}
 function genRest(op,ctx,mb,W){
   const tl=ctx.tool,r=tl.dia/2,rb=Math.max((op.refDia||tl.dia*2)/2,r*1.01),leave=op.leave||0;const loops=regionLoops(ctx.feat,ctx,rb*2+0.1);if(!loops){W.push('feature');return;}
@@ -800,13 +800,13 @@ function genRest(op,ctx,mb,W){
   const R=op.zTop+ctx.retract,step=Math.max(op.woc||r*0.4,0.003),segs=[];
   for(let L=r+leave;L<rb+leave+1e-9;L+=step){for(const lp of iso(fd,L,ctx.tol)){let cur=[];const n=lp.length;for(let i=0;i<=n;i++){const q=lp[i%n];if(remain(q[0],q[1]))cur.push(q);else{if(cur.length>1)segs.push(cur);cur=[];}}if(cur.length>1)segs.push(cur);}}
   if(!segs.length){W.push('nothing');return;}
-  for(const z of layers(op.zTop,op.zBot,op.doc)){for(const sg of segs){mb.retract(R);mb.rapid(sg[0][0],sg[0][1]);mb.rapid(null,null,z+0.05);mb.feed(null,null,z,op.plunge);for(const q of sg)mb.feed(q[0],q[1],z,op.feed);}mb.retract(R);}
+  let zp=op.zTop;for(const z of layers(op.zTop,op.zBot,op.doc)){for(const sg of segs){mb.retract(R);mb.rapid(sg[0][0],sg[0][1]);mb.rapid(null,null,zp+0.05);mb.feed(null,null,z,op.plunge);for(const q of sg)mb.feed(q[0],q[1],z,op.feed);}mb.retract(R);zp=z;}
   mb.retract(ctx.clear);}
 function genVcarve(op,ctx,mb,W){
   const tl=ctx.tool,a=(tl.tipAngle||90)/2*D2R,tr=(tl.tipDia||0)/2,maxD=Math.abs(op.zBot-op.zTop)||0.25,loops=regionLoops(ctx.feat,ctx,0.2);if(!loops){W.push('feature');return;}
   const step=Math.max(op.woc||0.01,0.002),Lmax=tr+maxD*Math.tan(a);const fd=makeField(loops,Math.min(fieldH(loops,0.05),step));const R=op.zTop+ctx.retract;
   for(let L=Math.max(0.002,step*0.5);L<Math.min(fd.fmax,Lmax+step*20)-1e-6;L+=step){const z=op.zTop-Math.min(maxD,Math.max(0,(L-tr))/Math.tan(a));
-    for(const lp of iso(fd,L,ctx.tol)){mb.retract(R);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,z+0.02);mb.feed(null,null,z,op.plunge);cutLoopFrom(mb,lp,0,z,op.feed,0.01,1);}
+    for(const lp of iso(fd,L,ctx.tol)){mb.retract(R);mb.rapid(lp[0][0],lp[0][1]);mb.rapid(null,null,op.zTop+0.02);mb.feed(null,null,z,op.plunge);cutLoopFrom(mb,lp,0,z,op.feed,0.01,1);}
     if(L>Lmax&&maxD>0&&L>Lmax+step*20)break;}
   mb.retract(ctx.clear);}
 function genFlute(op,ctx,mb,W){
@@ -887,8 +887,8 @@ function genMoulding(op,ctx,mb,W){
   const tip=d=>{let m=-1e9;const n=12;for(let k=-n;k<=n;k++){const u=r*k/n;const drop=ball?r-Math.sqrt(Math.max(0,r*r-u*u)):0;m=Math.max(m,profZ(kind,d+u,Wd,Dp)-drop);}return op.zTop+Math.min(0,m);};
   const ds=[];for(let d=-Wd/2;d<=Wd/2+1e-9;d+=st)ds.push(d);
   const levels=layers(op.zTop,op.zTop-Dp,op.doc||Dp);
-  for(const zl of levels){let fwd=true;for(const d of ds){const z=Math.max(tip(d),zl);if(z>=op.zTop-1e-5)continue;let P=offsetPoly(f.path,d);if(!fwd)P=P.slice().reverse();
-    mb.retract(R);mb.rapid(P[0][0],P[0][1]);mb.rapid(null,null,z+0.05);mb.feed(null,null,z,op.plunge);for(const q of P)mb.feed(q[0],q[1],z,op.feed);fwd=!fwd;}}
+  let zp=op.zTop;for(const zl of levels){let fwd=true;for(const d of ds){const z=Math.max(tip(d),zl);if(z>=op.zTop-1e-5)continue;let P=offsetPoly(f.path,d);if(!fwd)P=P.slice().reverse();
+    mb.retract(R);mb.rapid(P[0][0],P[0][1]);mb.rapid(null,null,Math.max(z,zp)+0.05);mb.feed(null,null,z,op.plunge);for(const q of P)mb.feed(q[0],q[1],z,op.feed);fwd=!fwd;}zp=zl;}
   mb.retract(ctx.clear);}
 /* ---------- 3D scallop (offset) and morph spiral on the mesh heightmap ---------- */
 function silField(hm,floor){const{h,nx,ny,res}=hm;const ins=new Uint8Array(nx*ny),out=new Uint8Array(nx*ny);for(let k=0;k<h.length;k++){if(h[k]>floor+1e-5)ins[k]=1;else out[k]=1;}
