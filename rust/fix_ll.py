@@ -5,5 +5,6 @@ t=re.sub(r'\b(range|captures|initializes|nofpclass)\((?:[^()]|\([^()]*\))*\)\s*'
 for a,b in [(' inbounds nuw ',' inbounds '),(' nusw nuw ',' '),(' nuw ',' '),(' nusw ',' '),(' samesign ',' '),(' nneg ',' '),(' disjoint ',' ')]:t=t.replace(a,b)
 for w in ['nocreateundeforpoison']:t=t.replace(' '+w,'')
 t=re.sub(r'"target-(cpu|features)"="[^"]*"','',t);t=re.sub(r'"tune-cpu"="[^"]*"','',t)
+t=re.sub(r'\b(trunc|getelementptr|icmp|zext) (nuw nsw |nsw nuw |nuw |nsw |inbounds nuw |samesign )+',lambda m:m.group(1)+(' inbounds ' if 'inbounds' in m.group(0) else ' '),t)
 t=re.sub(r'^\s*#dbg_.*\n','',t,flags=re.M)
 open(p,'w').write(t)
