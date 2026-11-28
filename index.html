@@ -482,7 +482,7 @@ html:is([data-shell=ez],[data-shell=panel]) #main>h1{font-size:30px;letter-spaci
 
 /* ===== "Bảng máy" shell — MINI CAM machine-panel look ===== */
 :root{--ia:var(--acc)}
-html[data-shell=panel]{--bg:#08090b;--panel:#111214;--panel2:#17181b;--line:#26282c;--ink:#f2f2f2;--mut:#8d9096;--acc:#ffb020;--org:#ffb020;--onacc:#08090b;--canvas:#000;--edit:#ffb020;--ia:#ffb020;--logo:#ffb020;color-scheme:dark}
+html[data-shell=panel]{--bg:#08090b;--panel:#111214;--panel2:#17181b;--line:#26282c;--ink:#f2f2f2;--mut:#8d9096;--acc:#ffb020;--org:#ffb020;--onacc:#08090b;--canvas:#000;--edit:#ffb020;--ia:#ffb020;--logo:var(--acc);color-scheme:dark}
 html[data-shell=panel] body{background:#08090b!important;color:var(--ink)}
 html[data-shell=panel] .top{background:#08090b!important;backdrop-filter:none!important;border-bottom:1px solid #1f2125!important}
 html[data-shell=panel] .brand .lg svg{border-radius:7px;box-shadow:none}
@@ -575,7 +575,7 @@ html[data-shell=panel] .orow.on{background:#1a1b1e!important;box-shadow:inset 3p
 <body>
 <div class="app">
 <header class="top">
- <div class="brand"><i class="lg"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="var(--logo,#ffb020)"/><path d="M10 30V10h16M18 10v10h8" stroke="#08090b" stroke-width="3.6" fill="none" stroke-linecap="square" stroke-linejoin="miter"/><rect x="24" y="24" width="7" height="7" fill="#08090b"/></svg></i><div class="bt"><b>MINI <span class="grad">CAM</span></b><small id="tagline">Import · Simulate · Post</small><small class="by">by Ryan Nguyen</small></div><div class="ptl"><b id="ptName">MINI CAM</b><small id="ptSub"></small></div></div>
+ <div class="brand"><i class="lg"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="var(--logo,var(--acc,#ff7a1a))"/><path d="M10 30V10h16M18 10v10h8" stroke="#08090b" stroke-width="3.6" fill="none" stroke-linecap="square" stroke-linejoin="miter"/><rect x="24" y="24" width="7" height="7" fill="#08090b"/></svg></i><div class="bt"><b>MINI <span class="grad">CAM</span></b><small id="tagline" hidden>Import · Simulate · Post</small><small class="by">by Ryan Nguyen</small></div><div class="ptl"><b id="ptName">MINI CAM</b><small id="ptSub"></small></div></div>
  <div class="ctx">
   <label class="ctxc"><i class="ic" style="background:#2457d6"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="6" rx="1.5"/><path d="M12 8.5v5M9 13.5h6l-1.5 3h-3zM4 21.5h16M7 18.5h10v3H7z"/></svg></i><span class="cv"><small id="lblMach"></small><b id="valMach"></b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m7 10 5 5 5-5"/></svg><select id="selMachine" aria-label="Machine"></select></label>
   <label class="ctxc"><i class="ic" id="matIc"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></i><span class="cv"><small id="lblMat"></small><b id="valMat"></b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m7 10 5 5 5-5"/></svg><select id="selMat" aria-label="Material"></select></label>
