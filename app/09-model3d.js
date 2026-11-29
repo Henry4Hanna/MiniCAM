@@ -17,7 +17,7 @@ function m3Proj(){return CADV._pj||null;}
 function faceAt(x,y){const R=cSolid(),ps=R.ps||[],P=CADV._pj;if(!P||!ps.length)return null;let best=null,bz=-1e18;
  for(let i=0;i<ps.length;i++){const p=ps[i],V=p.v.map(v=>P(v[0],v[1],v[2]));for(let k=1;k<V.length-1;k++){const A=V[0],B=V[k],C_=V[k+1],den=(B[1]-C_[1])*(A[0]-C_[0])+(C_[0]-B[0])*(A[1]-C_[1]);if(Math.abs(den)<1e-9)continue;
   const l1=((B[1]-C_[1])*(x-C_[0])+(C_[0]-B[0])*(y-C_[1]))/den,l2=((C_[1]-A[1])*(x-C_[0])+(A[0]-C_[0])*(y-C_[1]))/den,l3=1-l1-l2;if(l1<-1e-3||l2<-1e-3||l3<-1e-3)continue;const z=-(l1*A[2]+l2*B[2]+l3*C_[2]);if(z>bz){bz=z;best=i;}}}
- if(best==null)return null;const F=faceCluster(ps,best);F.curved=curvedAt(ps,best,F.polys);if(F.curved){const p0=ps[best],c0=p0.v.reduce((s_,q)=>v3a(s_,q,1/p0.v.length),[0,0,0]);F.pl=planeOfFace(p0.n,v3d(p0.n,c0));F.loops=[];}
+ if(best==null)return null;const F=faceCluster(ps,best);F.curved=curvedAt(ps,best,F.polys);if(F.curved){try{F.cyl=cylOf(ps,best);}catch(_){F.cyl=null;}const p0=ps[best],c0=p0.v.reduce((s_,q)=>v3a(s_,q,1/p0.v.length),[0,0,0]);F.pl=planeOfFace(p0.n,v3d(p0.n,c0));F.loops=[];}
  else{let bd=1e18;for(const L of F.loops)for(let i=0;i<L.length;i++){const a3=plTo3(F.pl,L[i][0],L[i][1],0),b3=plTo3(F.pl,L[(i+1)%L.length][0],L[(i+1)%L.length][1],0),A=P(...a3),B2=P(...b3),dx=B2[0]-A[0],dy=B2[1]-A[1],l2=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((x-A[0])*dx+(y-A[1])*dy)/l2)),d=Math.hypot(A[0]+dx*t-x,A[1]+dy*t-y);if(d<bd){bd=d;F.hinge={a:a3,b:b3};}}
   if(F.hinge){const C3=F.polys.flatMap(p=>p.v).reduce((s_,q,i,arr)=>v3a(s_,q,1/arr.length),[0,0,0]);F.hinge.c=C3;}}
  return F;}
@@ -61,9 +61,11 @@ function m3SetDist(f,d){const c=CD(),eps=(c.units==='mm'?0.002:0.0001);if(d>=0){
 const m3Dist=f=>f.op==='cut'?-(+f.h):+f.h;
 function m3Panel(){const vi=LANG==='vi',c=CD();if(CADV.dx){const f=(c.feats||[]).find(x=>x.id===CADV.dx.fid);if(!f){CADV.dx=null;return'';}const d=m3Dist(f);
   return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Đùn':'Extrude'}</b><span class="chip" style="${d<0?'background:#d93a3a;color:#fff':'background:var(--acc);color:#fff'}">${d<0?(vi?'Cắt':'Cut'):(vi?'Nối':'Join')}</span><input type="number" step="any" id="m3d" value="${+d.toFixed(4)}" style="width:86px" aria-label="${vi?'Khoảng đùn (âm = cắt vào)':'Distance (negative cuts in)'}"><span class="sub" style="font-size:12px">${vi?'kéo mũi tên':'drag the arrow'}</span><button class="mini" data-m3="dxok" aria-label="OK">✓</button><button class="mini" data-m3="dxno" aria-label="${vi?'Bỏ':'Cancel'}">✕</button></div>`;}
+ if(CADV.hole)return holePanel();if(CADV.pat)return patPanel();if(CADV.pbind)return parBindPanel();if(CADV.parP)return parPanel();
+ if(CADV.multi){return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Chọn nhiều mặt':'Several faces'}</b><span class="sub" style="font-size:12px">${(CADV.faces||[]).length} ${vi?'mặt — chạm thêm mặt khác':'faces — tap more'}</span>${(CADV.faces||[]).length?`<button class="btn sm pri" data-m3="pressAll">${vi?'Kéo / đẩy cùng lúc':'Press-pull together'}</button>`:''}<button class="mini" data-m3="fmulti" aria-label="${vi?'Thoát':'Close'}">✕</button></div>`;}
  if(CADV.cp)return cpPanelHTML();
- if(CADV.face&&CADV.face.curved){return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Mặt cong':'Curved face'}</b><span class="sub" style="font-size:12px">${vi?'vẽ trên mặt phẳng tiếp xúc tại chỗ chạm':'sketch on the plane touching it here'}</span><button class="btn sm pri" data-m3="cpface">${vi?'Mặt tiếp xúc':'Tangent plane'}</button><button class="mini" data-m3="unface" aria-label="${vi?'Bỏ chọn':'Clear'}">✕</button></div>`;}
- if(CADV.face){return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Mặt đã chọn':'Face'}</b><button class="btn sm pri" data-m3="sketch">${vi?'Vẽ trên mặt':'Sketch on face'}</button><button class="btn sm" data-m3="press">${vi?'Kéo / đẩy mặt':'Press-pull'}</button><button class="btn sm" data-m3="cpface">${vi?'Mặt phụ…':'Plane…'}</button><button class="mini" data-m3="unface" aria-label="${vi?'Bỏ chọn':'Clear'}">✕</button></div>`;}
+ if(CADV.face&&CADV.face.curved){return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Mặt cong':'Curved face'}</b><span class="sub" style="font-size:12px">${vi?'vẽ trên mặt phẳng tiếp xúc tại chỗ chạm':'sketch on the plane touching it here'}</span><button class="btn sm pri" data-m3="cpface">${vi?'Mặt tiếp xúc':'Tangent plane'}</button>${CADV.face.cyl?`<button class="btn sm" data-m3="cyl">${CADV.face.cyl.hole?(vi?'Đổi Ø lỗ':'Hole Ø'):(vi?'Đổi Ø trụ':'Boss Ø')} (${+(2*CADV.face.cyl.r).toFixed(4)})</button>`:''}<button class="mini" data-m3="unface" aria-label="${vi?'Bỏ chọn':'Clear'}">✕</button></div>`;}
+ if(CADV.face){return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Mặt đã chọn':'Face'}</b><button class="btn sm pri" data-m3="sketch">${vi?'Vẽ trên mặt':'Sketch on face'}</button><button class="btn sm" data-m3="press">${vi?'Kéo / đẩy mặt':'Press-pull'}</button><button class="btn sm" data-m3="cpface">${vi?'Mặt phụ…':'Plane…'}</button><button class="btn sm" data-m3="shell">${vi?'Vỏ rỗng':'Shell'}</button><button class="btn sm" data-m3="fmulti">${vi?'Chọn thêm mặt':'Add faces'}</button><button class="mini" data-m3="unface" aria-label="${vi?'Bỏ chọn':'Clear'}">✕</button></div>`;}
  return'';}
 /* arrow: from the profile centre along the plane normal */
 function m3Arrow(){const c=CD(),f=CADV.dx&&(c.feats||[]).find(x=>x.id===CADV.dx.fid);if(!f||!CADV._pj)return null;const pl=typeof f.plane==='object'?f.plane:PLN0[f.plane||'XY'];const L=cLoopsE(cEntsOf(f.prof));if(!L.length)return null;
@@ -74,6 +76,7 @@ function m3Arrow(){const c=CD(),f=CADV.dx&&(c.feats||[]).find(x=>x.id===CADV.dx.
 function m3Draw(g,PJ,W,H,ps){CADV._pj=PJ;const acc=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#ff6a13';
  // sketches shown as thin blue lines on their planes
  for(const sk of SKS()){if(sk.hide)continue;g.strokeStyle=sk.id===CADV.skHi?acc:'rgba(36,87,214,.85)';g.lineWidth=1.2;for(const e of sk.ents){if(e.t==='dim')continue;let q;try{q=cEnt2P(e);}catch(_){continue;}const P=q.P;if(P.length<2)continue;g.setLineDash(e.layer==='ref'?[4,3]:[]);g.beginPath();P.forEach((p,i)=>{const s_=PJ(...plTo3(sk.pl,p[0],p[1],0));i?g.lineTo(s_[0],s_[1]):g.moveTo(s_[0],s_[1]);});if(q.closed)g.closePath();g.stroke();}}g.setLineDash([]);
+ for(const F of(CADV.multi&&CADV.faces)||[]){g.fillStyle='rgba(36,87,214,.32)';for(const p of F.polys){g.beginPath();p.v.forEach((v,i)=>{const s_=PJ(...v);i?g.lineTo(s_[0],s_[1]):g.moveTo(s_[0],s_[1]);});g.closePath();g.fill();}}
  if(CADV.face){const F=CADV.face;g.fillStyle='rgba(36,87,214,.28)';g.strokeStyle='#2457d6';g.lineWidth=2;for(const p of F.polys){g.beginPath();p.v.forEach((v,i)=>{const s_=PJ(...v);i?g.lineTo(s_[0],s_[1]):g.moveTo(s_[0],s_[1]);});g.closePath();g.fill();}
   for(const L of F.loops){g.beginPath();L.forEach((p,i)=>{const s_=PJ(...plTo3(F.pl,p[0],p[1],0));i?g.lineTo(s_[0],s_[1]):g.moveTo(s_[0],s_[1]);});g.closePath();g.stroke();}}
  const A=m3Arrow();if(A){const[a,b]=[A.B2,A.T2],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);g.strokeStyle=acc;g.fillStyle=acc;g.lineWidth=3;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.moveTo(b[0]+Math.cos(ang)*12,b[1]+Math.sin(ang)*12);g.lineTo(b[0]+Math.cos(ang+2.5)*10,b[1]+Math.sin(ang+2.5)*10);g.lineTo(b[0]+Math.cos(ang-2.5)*10,b[1]+Math.sin(ang-2.5)*10);g.closePath();g.fill();g.beginPath();g.arc(b[0],b[1],14,0,7);g.globalAlpha=.18;g.fill();g.globalAlpha=1;
@@ -97,15 +100,15 @@ function m3ViewTo(k){const t=CUBEV[k];if(!t)return;const y0=CADV.yaw,p0=CADV.pit
 
 /* ---------- timeline ---------- */
 function m3Timeline(){const c=CD(),vi=LANG==='vi';const items=[];if(c.base!==false&&mainEnts().some(e=>e.t!=='dim'))items.push({k:'base',l:vi?'Khối nền':'Base',ic:'▣'});
- const nm={extrude:vi?'Đùn':'Extrude',revolve:vi?'Xoay':'Revolve',sweep:vi?'Quét':'Sweep',loft:'Loft',mesh:'STL',edgeR:vi?'Bo':'Round'};const cnt={};
+ const nm={extrude:vi?'Đùn':'Extrude',revolve:vi?'Xoay':'Revolve',sweep:vi?'Quét':'Sweep',loft:'Loft',mesh:'STL',edgeR:vi?'Bo':'Round',hole:vi?'Lỗ':'Hole',pattern:vi?'Mảng':'Pattern',cylmod:vi?'Đổi Ø':'Resize Ø'};const cnt={};
  const shown=new Set();for(const f of c.feats||[]){if(f.sk&&!shown.has(f.sk)){const sk=skById(f.sk);if(sk){shown.add(f.sk);items.push({k:'sk',id:sk.id,l:sk.name,ic:'✎',on:!sk.hide});}}cnt[f.type]=(cnt[f.type]||0)+1;
-  items.push({k:'f',id:f.id,l:f.name||((f.type==='edgeR'&&f.kind==='chamfer')?(vi?'Vát':'Chamfer'):nm[f.type]||f.type)+' '+cnt[f.type],ic:f.type==='edgeR'?'◜':f.op==='cut'?'⊟':'⊞',on:f.on!==false,err:!!(cSolid().err||{})[f.id],cut:f.op==='cut'});}
+  items.push({k:'f',id:f.id,l:f.name||((f.type==='edgeR'&&f.kind==='chamfer')?(vi?'Vát':'Chamfer'):nm[f.type]||f.type)+' '+cnt[f.type],ic:f.type==='edgeR'?'◜':f.type==='hole'?'◎':f.type==='pattern'?'⋮⋮':f.op==='cut'?'⊟':'⊞',on:f.on!==false,err:!!(cSolid().err||{})[f.id],cut:f.op==='cut'});}
  for(const sk of SKS())if(!shown.has(sk.id))items.push({k:'sk',id:sk.id,l:sk.name,ic:'✎',on:!sk.hide});
  if(!items.length)return'';
  return`<div class="m3tl" role="list" aria-label="${vi?'Dòng thời gian':'Timeline'}">${items.map(it=>`<button role="listitem" class="m3ti ${it.on===false?'off':''} ${it.err?'err':''} ${(it.id&&(it.id===CADV.fedit||it.id===CADV.skHi))?'on':''}" data-m3="ti" data-k="${it.k}" data-id="${it.id||''}" title="${esc(it.l)}"><span>${it.ic}</span>${esc(it.l)}</button>`).join('')}</div>`+(CADV.tiMenu?m3TiMenu():'');}
 function m3TiMenu(){const vi=LANG==='vi',m=CADV.tiMenu,c=CD();const f=m.k==='f'?(c.feats||[]).find(x=>x.id===m.id):null,sk=m.k==='sk'?skById(m.id):null;if(!f&&!sk)return'';
  const b=(a,l)=>`<button class="btn sm" data-m3="${a}" data-id="${m.id}">${l}</button>`;
- return`<div class="sec3 m3p" style="bottom:52px">${f?b('fedit',vi?'Sửa':'Edit')+(f.type==='extrude'?b('fdrag',vi?'Kéo lại':'Drag'):'')+b('ftog',f.on!==false?(vi?'Tắt':'Suppress'):(vi?'Bật':'Unsuppress'))+b('fup','◀')+b('fdn','▶')+b('fdel',vi?'Xóa':'Delete'):b('skedit',vi?'Sửa phác thảo':'Edit sketch')+b('sktog',sk.hide?(vi?'Hiện':'Show'):(vi?'Ẩn':'Hide'))+b('skdel',vi?'Xóa':'Delete')}<button class="mini" data-m3="timenu0" aria-label="${vi?'Đóng':'Close'}">✕</button></div>`;}
+ return`<div class="sec3 m3p" style="bottom:52px">${f?b('fedit',vi?'Sửa':'Edit')+(f.type==='extrude'?b('fdrag',vi?'Kéo lại':'Drag'):'')+(f.type!=='pattern'&&f.type!=='edgeR'?b('fpat',vi?'Nhân mảng':'Pattern'):'')+(PFIELDS[f.type]?b('fpar',vi?'Tham số':'Params'):'')+b('ftog',f.on!==false?(vi?'Tắt':'Suppress'):(vi?'Bật':'Unsuppress'))+b('fup','◀')+b('fdn','▶')+b('fdel',vi?'Xóa':'Delete'):b('skedit',vi?'Sửa phác thảo':'Edit sketch')+b('sktog',sk.hide?(vi?'Hiện':'Show'):(vi?'Ẩn':'Hide'))+b('skdel',vi?'Xóa':'Delete')}<button class="mini" data-m3="timenu0" aria-label="${vi?'Đóng':'Close'}">✕</button></div>`;}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!b)return;const a=b.dataset.m3,c=CD(),vi=LANG==='vi';
@@ -119,7 +122,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!
  if(a==='ti'){const k=b.dataset.k,id=b.dataset.id;if(k==='base'){CADV.ptab='f3d';rCad();return;}CADV.tiMenu={k,id};if(k==='f')CADV.fedit=id;else CADV.skHi=id;rCad();return;}
  if(a==='timenu0'){CADV.tiMenu=null;CADV.skHi=null;rCad();return;}
  const id=b.dataset.id,fi=(c.feats||[]).findIndex(x=>x.id===id),f=c.feats[fi];
- if(a==='fedit'){CADV.fedit=id;CADV.ptab='f3d';CADV.tiMenu=null;rCad();return;}
+ if(a==='fedit'){if(f&&f.type==='pattern'){CADV.pat=id;CADV.tiMenu=null;rCad();return;}if(f&&f.type==='hole'){CADV.hole={...HOLE0(),...f,kind:f.tap?'tap':f.kind,last:id};CADV.tiMenu=null;rCad();return;}CADV.fedit=id;CADV.ptab='f3d';CADV.tiMenu=null;rCad();return;}
  if(a==='fdrag'&&f){CADV.dx={fid:id};CADV.tiMenu=null;rCad();return;}
  if(a==='ftog'&&f){cPush();f.on=f.on===false;persist();rCad();return;}
  if((a==='fup'||a==='fdn')&&f){const j=fi+(a==='fup'?-1:1);if(j<0||j>=c.feats.length)return;cPush();[c.feats[fi],c.feats[j]]=[c.feats[j],c.feats[fi]];persist();rCad();return;}
@@ -127,7 +130,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!
  if(a==='skedit'){CADV.tiMenu=null;skEnter(id);return;}
  if(a==='sktog'){const sk=skById(id);if(sk){sk.hide=!sk.hide;persist();rCad();}return;}
  if(a==='skdel'){const sk=skById(id);if(!sk)return;if((c.feats||[]).some(x=>x.sk===id)&&!confirm(vi?'Phác thảo này đang dùng cho tính năng 3D. Xóa luôn các tính năng đó?':'Features use this sketch. Delete them too?'))return;cPush();c.feats=c.feats.filter(x=>x.sk!==id);c.sks=SKS().filter(x=>x.id!==id);CADV.tiMenu=null;persist();rCad();return;}});
-document.addEventListener('change',e=>{if(e.target.id!=='m3d'||!CADV.dx)return;const f=(CD().feats||[]).find(x=>x.id===CADV.dx.fid);if(!f)return;const v=+e.target.value;if(!isFinite(v)||v===0)return;m3SetDist(f,v);persist();rCad();});
+document.addEventListener('change',e=>{if(e.target.id!=='m3d'||!CADV.dx)return;const f=(CD().feats||[]).find(x=>x.id===CADV.dx.fid);if(!f)return;const v=+e.target.value;if(!isFinite(v)||v===0)return;m3SetDistGrp(f,v);persist();rCad();});
 /* taps and drags on the 3D canvas (wired by m3Wire after each render) */
 function m3Wire(){const cv=$('#cad3d');if(!cv)return;m3Touch(cv);if(cv._m3)return;cv._m3=1;let drag=null,dn=null;
  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;dn={x,y,t:performance.now()};const A=m3Arrow();
@@ -136,10 +139,11 @@ function m3Wire(){const cv=$('#cad3d');if(!cv)return;m3Touch(cv);if(cv._m3)retur
   // screen direction of the normal and its length per unit
   const P=CADV._pj,s0=P(...A.base),s1=P(...plTo3(A.pl,...plTo2(A.pl,A.base),1)),dx=s1[0]-s0[0],dy=s1[1]-s0[1],L2=dx*dx+dy*dy;if(L2<1e-6)return;
   let d=drag.d0+((x-drag.x)*dx+(y-drag.y)*dy)/L2;const st=CD().units==='mm'?0.5:0.01;d=Math.round(d/st)*st;if(Math.abs(d)<st)d=d<0?-st:st;
-  if(d!==m3Dist(A.f)){m3SetDist(A.f,d);if(!drag.raf)drag.raf=requestAnimationFrame(()=>{drag&&(drag.raf=0);cad3D();const i=$('#m3d');if(i)i.value=+m3Dist(A.f).toFixed(4);});}},true);
+  if(d!==m3Dist(A.f)){m3SetDistGrp(A.f,d);if(!drag.raf)drag.raf=requestAnimationFrame(()=>{drag&&(drag.raf=0);cad3D();const i=$('#m3d');if(i)i.value=+m3Dist(A.f).toFixed(4);});}},true);
  const up=e=>{if(drag){e.stopImmediatePropagation();drag=null;persist();rCad();return;}
   if(!dn)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const moved=Math.hypot(x-dn.x,y-dn.y);dn=null;
-  if(moved>6||S.tab!=='solid'||CADV.epick||CADV.m3||CADV.pp||CADV.dx||CADV.cp)return;const F=faceAt(x,y);CADV.face=F&&(F.loops.length||F.curved)?F:null;CADV.cp=null;rCad();};
+  if(moved>6||S.tab!=='solid'||CADV.epick||CADV.m3||CADV.pp||CADV.dx||CADV.cp||CADV.pat)return;if(CADV.hole){holePlace(x,y);return;}const F=faceAt(x,y);
+  if(CADV.multi){if(F&&F.loops.length&&!F.curved){CADV.faces=CADV.faces||[];const i=CADV.faces.findIndex(q=>Math.abs(q.w-F.w)<1e-6&&v3d(q.n,F.n)>0.9999&&q.polys[0]===F.polys[0]);if(i>=0)CADV.faces.splice(i,1);else CADV.faces.push(F);}rCad();return;}CADV.face=F&&(F.loops.length||F.curved)?F:null;CADV.cp=null;rCad();};
  cv.addEventListener('pointerup',up,true);
  const cube=$('#m3cube');if(cube&&!cube._m3){cube._m3=1;cube.addEventListener('click',e=>{const r=cube.getBoundingClientRect(),k=m3CubeHit(e.clientX-r.left,e.clientY-r.top);if(k)m3ViewTo(k);});cube.addEventListener('dblclick',()=>m3ViewTo('iso'));}}
 
@@ -192,3 +196,144 @@ function m3Touch(cv){if(cv._m3t)return;cv._m3t=1;const P=new Map();let T=null,su
   const dl=v3a(v3a([0,0,0],R,-sx/sc),U,sy/sc);CADV.pan3=[T.pan[0]+dl[0],T.pan[1]+dl[1],(T.pan[2]||0)+dl[2]];if(!T.raf)T.raf=requestAnimationFrame(()=>{if(T)T.raf=0;cad3D();});},true);
  const end=e=>{P.delete(e.pointerId);if(P.size<2)T=null;if(sup){if(P.size===0)sup=false;else e.stopImmediatePropagation();}};
  cv.addEventListener('pointerup',end,true);cv.addEventListener('pointercancel',end,true);}
+
+/* ================= shared helpers ================= */
+const U3=()=>CD().units==='mm'?25.4:1;// inch-based tables → model units
+function hitOnPlane(x,y,pl){const P=CADV._pj;if(!P)return null;const s0=P(...pl.o),su=P(...v3a(pl.o,pl.u,1)),sv=P(...v3a(pl.o,pl.v,1)),a=su[0]-s0[0],b=sv[0]-s0[0],c=su[1]-s0[1],d=sv[1]-s0[1],det=a*d-b*c;if(Math.abs(det)<1e-9)return null;
+ const X=x-s0[0],Y=y-s0[1],uu=(X*d-b*Y)/det,vv=(a*Y-c*X)/det;return v3a(v3a(pl.o,pl.u,uu),pl.v,vv);}
+function revZ(prof,seg){// prof: closed list of [r,z] (r ≥ 0) turned about +Z
+ seg=seg||48;const raw=[];const P=(r,z,k)=>{const a=k/seg*Math.PI*2;return[r*Math.cos(a),r*Math.sin(a),z];};
+ for(let i=0;i<prof.length;i++){const[r1,z1]=prof[i],[r2,z2]=prof[(i+1)%prof.length];for(let k=0;k<seg;k++){const A=P(r1,z1,k),B=P(r1,z1,k+1),C_=P(r2,z2,k+1),D=P(r2,z2,k);const V=[];if(r1>1e-9)V.push(A,B);else V.push(A);if(r2>1e-9)V.push(C_,D);else V.push(D);if(V.length>=3)raw.push({v:V});}}
+ let ps=SO.xform(raw,p=>p);if(SO.volume(ps)<0)ps=SO.xform(ps,p=>p,true);return ps;}
+function frameAt(o,n){const N=v3n(n),pl=planeOfFace(N,v3d(N,o));return{o,u:pl.u,v:pl.v,n:N};}
+const toWorld=(fr,ps)=>SO.xform(ps,p=>v3a(v3a(v3a(fr.o,fr.u,p[0]),fr.v,p[1]),fr.n,p[2]));
+function boxPolys(x0,y0,z0,x1,y1,z1){const P=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],F=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];return SO.xform(F.map(f=>({v:f.map(i=>P[i])})),p=>p);}
+
+/* ================= 1. holes: drill, tapped, counterbore, countersink ================= */
+function holeSolid(f){const k=U3(),bb=window._curBody&&window._curBody.length?window._curBody:cSolid0Body(),B=bb.length?SO.box(bb):[0,0,0,1,1,1],span=Math.max(1,Math.hypot(B[3]-B[0],B[4]-B[1],B[5]-B[2]))*2,e=span*1e-3,r=Math.max(1e-4,+f.d/2),D=+f.D>0?+f.D:span,tip=+f.D>0&&f.tip!==false?r/Math.tan(59*Math.PI/180):0;
+ let prof;if(f.kind==='cbore'){const R=Math.max(r*1.05,+f.cd/2),cD=Math.min(D,+f.cD||0.1*k);prof=[[0,e],[R,e],[R,-cD],[r,-cD],[r,-D],[0,-D-tip]];}
+ else if(f.kind==='csk'){const R=Math.max(r*1.05,+f.sd/2),h=(R-r)/Math.tan((+f.sa||82)/2*Math.PI/180);prof=[[0,e],[R+e,e],[R,0],[r,-h],[r,-D],[0,-D-tip]];}
+ else prof=[[0,e],[r,e],[r,-D],[0,-D-tip]];
+ return toWorld(frameAt(f.o,f.n),revZ(prof,48));}
+function cSolid0Body(){return(SOLC&&SOLC.ps)||[];}
+const HOLE0=()=>{const mm=CD().units==='mm';return{kind:'drill',d:mm?6:0.25,D:0,thr:'',cd:mm?11:0.438,cD:mm?6.5:0.25,sd:mm?12:0.5,sa:82};};
+function holePanel(){const vi=LANG==='vi',H=CADV.hole,c=CD(),mm=c.units==='mm';const last=(c.feats||[]).find(f=>f.id===H.last);
+ const taps=C.TAPS.filter(t=>mm?String(t[0])[0]==='M':String(t[0])[0]!=='M');
+ return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Lỗ':'Hole'}</b><div class="seg">${[['drill',vi?'Khoan':'Drill'],['tap',vi?'Ren':'Tap'],['cbore',vi?'Bậc':'C-bore'],['csk',vi?'Côn':'C-sink']].map(([k_,l])=>`<button data-m3="hk" data-k="${k_}" class="${H.kind===k_?'on':''}">${l}</button>`).join('')}</div>
+ ${H.kind==='tap'?`<select id="hthr" aria-label="${vi?'Cỡ ren':'Thread size'}">${taps.map(t=>`<option ${H.thr===t[0]?'selected':''}>${t[0]}</option>`).join('')}</select>`:`<label class="sub" style="font-size:12px">Ø<input type="number" step="any" id="hd" value="${+(+H.d).toFixed(4)}" style="width:64px"></label>`}
+ <label class="sub" style="font-size:12px">${vi?'Sâu (0 = thông)':'Depth (0 = thru)'}<input type="number" step="any" min="0" id="hD" value="${+(+H.D).toFixed(4)}" style="width:64px"></label>
+ ${H.kind==='cbore'?`<label class="sub" style="font-size:12px">Ø${vi?'bậc':'cb'}<input type="number" step="any" id="hcd" value="${+H.cd}" style="width:60px"></label><label class="sub" style="font-size:12px">${vi?'sâu bậc':'cb depth'}<input type="number" step="any" id="hcD" value="${+H.cD}" style="width:60px"></label>`:''}
+ ${H.kind==='csk'?`<label class="sub" style="font-size:12px">Ø${vi?'côn':'cs'}<input type="number" step="any" id="hsd" value="${+H.sd}" style="width:60px"></label><label class="sub" style="font-size:12px">°<input type="number" step="any" id="hsa" value="${+H.sa}" style="width:48px"></label>`:''}
+ <span class="sub" style="font-size:12px">${vi?'Chạm mặt để đặt lỗ':'Tap a face to place'}</span>
+ ${last?`<span class="sub" style="font-size:12px">${vi?'Lỗ vừa đặt':'Last'} X<input type="number" step="any" id="hx" value="${+last.o[0].toFixed(4)}" style="width:62px"> Y<input type="number" step="any" id="hy" value="${+last.o[1].toFixed(4)}" style="width:62px"> Z<input type="number" step="any" id="hz" value="${+last.o[2].toFixed(4)}" style="width:62px"></span>${Math.abs(last.n[2]-1)<1e-6?`<button class="btn sm" data-m3="h2cad">${vi?'Đưa sang bản vẽ để lập trình':'Add to drawing for CAM'}</button>`:''}`:''}
+ <button class="mini" data-m3="hdone" aria-label="${vi?'Xong':'Done'}">✓</button></div>`;}
+function holeSync(){const H=CADV.hole;if(H.kind==='tap'){const t=C.TAPS.find(x=>x[0]===H.thr)||C.TAPS.find(x=>CD().units==='mm'?String(x[0])[0]==='M':String(x[0])[0]!=='M');H.thr=t[0];H.d=+(t[3]*U3()).toFixed(4);}}
+function holePlace(x,y){const F=faceAt(x,y);if(!F||F.curved){toast(LANG==='vi'?'Chạm vào một mặt phẳng':'Tap a flat face');return;}const p=hitOnPlane(x,y,F.pl);if(!p)return;const H=CADV.hole,c=CD();holeSync();
+ const f={id:cid(),type:'hole',op:'cut',on:true,o:p.map(r4),n:F.n.map(v=>+v.toFixed(6)),kind:H.kind==='tap'?'drill':H.kind,tap:H.kind==='tap',thr:H.kind==='tap'?H.thr:'',d:+H.d,D:+H.D,cd:+H.cd,cD:+H.cD,sd:+H.sd,sa:+H.sa};cPush();c.feats.push(f);H.last=f.id;persist();rCad();}
+function holeToCad(){const c=CD(),f=(c.feats||[]).find(x=>x.id===CADV.hole.last);if(!f)return;const M=mainEnts(),T=+c.T||0;const e={id:cid(),t:'circle',c:[r4(f.o[0]),r4(f.o[1])],r:r4(f.d/2),depth:+f.D>0?+f.D:'thru'};if(f.tap){e.thr=f.thr;if(+f.D>0)e.thrD=+f.D;}M.push(e);f.cadE=e.id;persist();toast(LANG==='vi'?'Đã thêm vào bản vẽ Cad — Cam / Auto sẽ khoan'+(f.tap?' và ta-rô':''):'Added to the Cad drawing — Cam / Auto will drill'+(f.tap?' and tap':''));}
+
+/* ================= 2. pattern: row / grid, circular, mirror ================= */
+function patXforms(f){const out=[],n=Math.max(1,Math.round(+f.n||2)),n2=Math.max(1,Math.round(+f.n2||1)),AX={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+ if(f.kind==='lin'){const a=AX[f.ax||'x'],b=AX[f.ax2||'y'];for(let i=0;i<n;i++)for(let j=0;j<n2;j++){if(!i&&!j)continue;const t=v3a(v3a([0,0,0],a,i*(+f.sp||1)),b,j*(+f.sp2||1));out.push({fn:p=>v3a(p,t,1)});}}
+ else if(f.kind==='circ'){const k=AX[f.ax||'z'],c0=f.c||[0,0,0],tot=(+f.ang||360)*Math.PI/180,step=Math.abs(+f.ang||360)>=359.999?tot/n:tot/Math.max(1,n-1);for(let i=1;i<n;i++){const a=step*i;out.push({fn:p=>rotAbout(p,c0,k,a)});}}
+ else if(f.kind==='mir'){const k={XY:2,XZ:1,YZ:0}[f.mp||'YZ'],o=+f.mo||0;out.push({fn:p=>{const q=p.slice();q[k]=2*o-q[k];return q;},mir:true});}
+ return out;}
+function patApply(body,f,feats,err){const src=feats.filter(x=>(f.src||[]).includes(x.id)&&x.on!==false&&x.type!=='edgeR'&&x.type!=='pattern');for(const sf of src){let s;try{s=cFeatSolid(sf);}catch(e){err[f.id]=e.message;continue;}
+  for(const T of patXforms(f)){const t=SO.xform(s,T.fn,!!T.mir);try{body=sf.op==='cut'?SO.subtract(body,t):sf.op==='int'?SO.intersect(body,t):SO.union(body,t);}catch(e){err[f.id]=e.message;}}}return body;}
+function patPanel(){const vi=LANG==='vi',c=CD(),f=(c.feats||[]).find(x=>x.id===CADV.pat);if(!f){CADV.pat=null;return'';}const inp=(id,v,w)=>`<input type="number" step="any" data-pat="${id}" value="${+(+v).toFixed(4)}" style="width:${w||56}px">`,sel=(id,v,o)=>`<select data-pat="${id}">${o.map(x=>`<option ${v===x?'selected':''}>${x}</option>`).join('')}</select>`;
+ return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Nhân mảng':'Pattern'}</b><div class="seg">${[['lin',vi?'Hàng / lưới':'Row / grid'],['circ',vi?'Vòng tròn':'Circular'],['mir',vi?'Đối xứng':'Mirror']].map(([k_,l])=>`<button data-m3="pk" data-k="${k_}" class="${f.kind===k_?'on':''}">${l}</button>`).join('')}</div>
+ ${f.kind==='lin'?`<span class="sub" style="font-size:12px">${sel('ax',f.ax||'x',['x','y','z'])} × ${inp('n',f.n||2,44)} ${vi?'cách':'step'} ${inp('sp',f.sp||1)} · ${sel('ax2',f.ax2||'y',['x','y','z'])} × ${inp('n2',f.n2||1,44)} ${vi?'cách':'step'} ${inp('sp2',f.sp2||1)}</span>`:''}
+ ${f.kind==='circ'?`<span class="sub" style="font-size:12px">${vi?'trục':'axis'} ${sel('ax',f.ax||'z',['x','y','z'])} ${vi?'tâm':'centre'} ${inp('c0',(f.c||[0,0,0])[0])}${inp('c1',(f.c||[0,0,0])[1])}${inp('c2',(f.c||[0,0,0])[2])} × ${inp('n',f.n||6,44)} ${vi?'góc':'angle'} ${inp('ang',f.ang||360,56)}°</span>`:''}
+ ${f.kind==='mir'?`<span class="sub" style="font-size:12px">${vi?'qua mặt':'about'} ${sel('mp',f.mp||'YZ',['YZ','XZ','XY'])} ${vi?'tại':'at'} ${inp('mo',f.mo||0)}</span>`:''}
+ <button class="mini" data-m3="pdone" aria-label="OK">✓</button><button class="mini" data-m3="pdel" aria-label="${vi?'Xóa':'Delete'}">✕</button></div>`;}
+function patNew(srcId){const c=CD(),B=SO.box(cSolid().ps||[]),ctr=[(B[0]+B[3])/2,(B[1]+B[4])/2,(B[2]+B[5])/2].map(r4),sp=r4(Math.max(B[3]-B[0],B[4]-B[1])/4||1);const f={id:cid(),type:'pattern',op:'join',on:true,src:[srcId],kind:'lin',ax:'x',n:3,sp,ax2:'y',n2:1,sp2:sp,c:ctr,ang:360,mp:'YZ',mo:ctr[0]};
+ const i=c.feats.findIndex(x=>x.id===srcId);cPush();c.feats.splice(i+1,0,f);CADV.pat=f.id;CADV.tiMenu=null;persist();rCad();}
+
+/* ================= 3. parameters: named sizes bound to feature fields and sketch dimensions ================= */
+const PARS=()=>{const c=CD();if(!c.params)c.params=[];return c.params;};
+function parEval(ex,seen){const s=String(ex??'').trim();if(/^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(s))return+s;const vars={};seen=seen||new Set();for(const p of PARS()){if(seen.has(p.name))continue;}
+ const expr=s.replace(/[A-Za-z_][A-Za-z0-9_]*/g,nm=>{if(/^(PI|pi)$/.test(nm))return String(Math.PI);if(['sqrt','sin','cos','tan','abs','min','max','round'].includes(nm))return'Math.'+nm;const p=PARS().find(q=>q.name===nm);if(!p||seen.has(nm))throw new Error(nm);const ss=new Set(seen);ss.add(nm);return'('+parEval(p.ex,ss)+')';});
+ if(!/^[-+*/().,\d\sMath.a-z]*$/i.test(expr))throw new Error('expr');return Function('"use strict";return('+expr+')')();}
+const PFIELDS={extrude:['h','draft','topR','shell'],revolve:['angle'],hole:['d','D','cd','cD','sd'],pattern:['n','sp','n2','sp2','ang','mo'],edgeR:['r'],sweep:['shell'],loft:['h']};
+function parApply(){const c=CD();let bad=0;for(const p of PARS()){let v;try{v=parEval(p.ex);}catch(e){bad++;continue;}if(!isFinite(v))continue;p.val=v;
+  for(const r of p.refs||[]){if(r.t==='f'){const f=(c.feats||[]).find(x=>x.id===r.id);if(f)f[r.k]=v;}
+   else if(r.t==='c'){const run=(ents,cons)=>{const k=(cons||[]).find(x=>x.id===r.id);if(!k)return;const e1=ents.find(e=>e.id===k.e1);k.v=k.k==='cRad'&&e1&&e1.t==='circle'?v/2:v;return true;};
+    const inSk=r.sk&&r.sk!=='main';const active=(inSk&&CADV.sk===r.sk)||(!inSk&&!CADV.sk);
+    if(active){if(run(c.ents,c.cons))try{cSolve(null,true);}catch(_){}}
+    else{const keepE=c.ents,keepC=c.cons;const sk=inSk?skById(r.sk):null;const E=inSk?(sk&&sk.ents):(c._main||c.ents),K=inSk?(sk&&(sk.cons=sk.cons||[])):(c._mainCons||c.cons);if(!E)continue;c.ents=E;c.cons=K;try{if(run(E,K))cSolve(null,true);}catch(_){}finally{if(inSk){sk.ents=c.ents;sk.cons=c.cons;}else{if(c._main)c._main=c.ents;else keepE===c.ents;if(c._mainCons)c._mainCons=c.cons;}c.ents=keepE;c.cons=keepC;}}}}}
+ SOLC.key=null;return bad;}
+function parPanel(){const vi=LANG==='vi',P=PARS();const refN=p=>(p.refs||[]).length;
+ return`<div class="sec3 m3p" style="flex-direction:column;align-items:stretch;max-height:46vh;overflow:auto"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:13px">${vi?'Tham số':'Parameters'}</b><span class="sub" style="font-size:11.5px">${vi?'giá trị có thể là phép tính, ví dụ dai/2':'values can be maths, e.g. len/2'}</span><button class="btn sm" data-m3="padd" style="margin-left:auto">+ ${vi?'Thêm':'Add'}</button><button class="mini" data-m3="pclose" aria-label="OK">✓</button></div>
+ ${P.length?P.map((p,i)=>`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input data-par="name" data-i="${i}" value="${esc(p.name)}" style="width:90px" aria-label="${vi?'Tên':'Name'}">=<input data-par="ex" data-i="${i}" value="${esc(p.ex)}" style="width:110px" aria-label="${vi?'Giá trị':'Value'}"><span class="sub" style="font-size:12px">${p.val!=null?'= '+(+(+p.val).toFixed(4)):''} · ${refN(p)} ${vi?'chỗ dùng':'uses'}</span><button class="mini" data-m3="pdelp" data-i="${i}" aria-label="${vi?'Xóa':'Delete'}">✕</button></div>`).join(''):`<span class="sub" style="font-size:12.5px">${vi?'Chưa có tham số. Thêm rồi gắn vào kích thước: menu của tính năng → Tham số, hoặc nút # cạnh ràng buộc trong Cad.':'No parameters yet. Add one, then bind it: feature menu → Parameters, or the # next to a constraint in Cad.'}</span>`}</div>`;}
+function parBindPanel(){const vi=LANG==='vi',c=CD(),f=(c.feats||[]).find(x=>x.id===CADV.pbind);if(!f){CADV.pbind=null;return'';}const F=PFIELDS[f.type]||[];const P=PARS();const cur=k=>{const p=P.find(p=>(p.refs||[]).some(r=>r.t==='f'&&r.id===f.id&&r.k===k));return p?p.name:'';};
+ return`<div class="sec3 m3p"><b style="font-size:13px">${vi?'Gắn tham số':'Bind parameters'}</b>${F.map(k=>`<label class="sub" style="font-size:12px">${k} = <select data-pb="${k}"><option value="">${+(+f[k]||0).toFixed(4)}</option>${P.map(p=>`<option ${cur(k)===p.name?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`).join('')}<button class="mini" data-m3="pbclose" aria-label="OK">✓</button></div>`;}
+function parBind(name,ref){const P=PARS();for(const p of P)p.refs=(p.refs||[]).filter(r=>!(r.t===ref.t&&r.id===ref.id&&r.k===ref.k));if(name){let p=P.find(q=>q.name===name);if(!p)return;p.refs.push(ref);}parApply();persist();}
+
+/* ================= 4. move a cylinder face: change a hole / boss diameter ================= */
+function cylOf(ps,seed){// grow over the round surface, fit its axis and radius
+ const p0=ps[seed],B=SO.box(ps),eps=(Math.max(B[3]-B[0],B[4]-B[1],B[5]-B[2])||1)*1e-4,grp=new Set([seed]),q=[seed];
+ while(q.length){const a=ps[q.pop()];for(let i=0;i<ps.length;i++){if(grp.has(i))continue;const b=ps[i],d=v3d(a.n,b.n);if(d<0.85||d>0.99999)continue;if(b.v.some(v=>a.v.some(w=>Math.hypot(...v3s(v,w))<eps))){grp.add(i);q.push(i);}}}
+ const G=[...grp].map(i=>ps[i]);let ax=null;for(const a of G){for(const b of G){const c_=v3x(a.n,b.n);if(Math.hypot(...c_)>0.3){ax=v3n(c_);break;}}if(ax)break;}if(!ax)return null;
+ const fr=frameAt([0,0,0],ax);const pts=G.flatMap(p=>p.v),P2=pts.map(v=>[v3d(v,fr.u),v3d(v,fr.v)]);let sx=0,sy=0,sxx=0,syy=0,sxy=0,sxz=0,syz=0,sz=0;const n=P2.length;for(const[x,y]of P2){const z=x*x+y*y;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;sxz+=x*z;syz+=y*z;sz+=z;}
+ const M=[[sxx,sxy,sx],[sxy,syy,sy],[sx,sy,n]],R_=[sxz,syz,sz],det=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]),D=det(M);if(Math.abs(D)<1e-18)return null;
+ const s=[0,1,2].map(c=>det(M.map((row,ri)=>row.map((v,ci)=>ci===c?R_[ri]:v)))/D),cx=s[0]/2,cy=s[1]/2,r=Math.sqrt(Math.max(0,s[2]+cx*cx+cy*cy));const zs=pts.map(v=>v3d(v,ax));const z0=Math.min(...zs),z1=Math.max(...zs);
+ const c3=v3a(v3a(v3a([0,0,0],fr.u,cx),fr.v,cy),ax,z0),mid=G[0].v[0],toAx=v3s(v3a(v3a(v3a([0,0,0],fr.u,cx),fr.v,cy),ax,v3d(mid,ax)),mid),hole=v3d(G[0].n,toAx)>0;return{c:c3,ax,r,len:z1-z0,hole};}
+function cylmodSolid(f){const k=Math.max(1e-4,+f.len),e=k*1e-3,r0=+f.r0,r1=+f.r1;let prof;
+ if(f.hole){if(r1>r0)prof=[[0,-e],[r1,-e],[r1,k+e],[0,k+e]];else prof=[[r1,-e],[r0+e,-e],[r0+e,k+e],[r1,k+e]];}
+ else{if(r1<r0)prof=[[r1,-e],[r0+k,-e],[r0+k,k+e],[r1,k+e]];else prof=[[r0-e,0],[r1,0],[r1,k],[r0-e,k]];}
+ return toWorld({o:f.c,...(()=>{const fr=frameAt(f.c,f.ax);return{u:fr.u,v:fr.v,n:fr.n};})()},revZ(prof,64));}
+function cylmodOp(f){return f.hole?(+f.r1>+f.r0?'cut':'join'):(+f.r1<+f.r0?'cut':'join');}
+
+/* ================= 5. shell from a face (extruded solids) ================= */
+function shellFromFace(F,t){const c=CD(),vi=LANG==='vi';for(const f of(c.feats||[]).slice().reverse()){if(f.type!=='extrude'||f.on===false||f.op==='cut')continue;const pl=typeof f.plane==='object'?f.plane:PLN0[f.plane||'XY'],h=+f.h,z0=+f.z0||0,zr=f.dir==='down'?[z0-h,z0]:f.dir==='sym'?[z0-h/2,z0+h/2]:[z0,z0+h],off=typeof f.plane==='object'?0:+f.off||0;
+  const base=v3d(pl.n,pl.o)+off,eps=Math.max(1e-4,h*1e-3);
+  if(v3d(F.n,pl.n)>0.9999&&Math.abs(F.w-(base+zr[1]))<eps){cPush();f.shell=t;f.shellOpen='top';persist();rCad();toast(vi?'Đã làm vỏ, mở mặt trên':'Shelled, top open');return true;}
+  if(v3d(F.n,pl.n)<-0.9999&&Math.abs(F.w+(base+zr[0]))<eps){cPush();f.shell=t;f.shellOpen='bottom';persist();rCad();toast(vi?'Đã làm vỏ, mở mặt dưới':'Shelled, bottom open');return true;}}
+ toast(vi?'Vỏ rỗng chỉ làm được trên mặt trên / dưới của một khối đùn':'Shell works on the top / bottom face of an extruded solid');return false;}
+
+/* ================= 6. ball corners where three rounded edges meet ================= */
+function cornerBalls(body,R){const out=[];const near=(p,q)=>Math.hypot(...v3s(p,q))<1e-5*Math.max(1,Math.hypot(...p));const ends=[];for(const e of R){ends.push({p:e.a,d:v3n(v3s(e.b,e.a)),r:+e.r});ends.push({p:e.b,d:v3n(v3s(e.a,e.b)),r:+e.r});}
+ const used=new Set();for(let i=0;i<ends.length;i++){if(used.has(i))continue;const grp=[i];for(let j=i+1;j<ends.length;j++)if(!used.has(j)&&near(ends[i].p,ends[j].p))grp.push(j);if(grp.length!==3)continue;const E=grp.map(k=>ends[k]);
+  if(Math.abs(v3d(E[0].d,E[1].d))>0.05||Math.abs(v3d(E[0].d,E[2].d))>0.05||Math.abs(v3d(E[1].d,E[2].d))>0.05)continue;const r=E[0].r;if(E.some(x=>Math.abs(x.r-r)>r*0.02))continue;grp.forEach(k=>used.add(k));
+  let fr={o:E[0].p,u:E[0].d,v:E[1].d,n:E[2].d};if(v3d(v3x(fr.u,fr.v),fr.n)<0)fr={o:fr.o,u:E[1].d,v:E[0].d,n:E[2].d};
+  const e=r*0.02,box=boxPolys(-e,-e,-e,r,r,r),ball=SO.xform(revZ(Array.from({length:17},(_,k)=>{const a=-Math.PI/2+Math.PI*k/16;return[Math.max(0,r*Math.cos(a)),r*Math.sin(a)];}),32),p=>[p[0]+r,p[1]+r,p[2]+r]);
+  try{out.push(toWorld(fr,SO.subtract(box,ball)));}catch(_){}}
+ for(const cut of out)body=SO.subtract(body,cut);return body;}
+
+/* ================= 7. several faces at once (press-pull) ================= */
+function m3SetDistGrp(f,d){const c=CD();if(f.grp){for(const g of c.feats)if(g.grp===f.grp)m3SetDist(g,d);}else m3SetDist(f,d);}
+
+/* ================= wiring for 1–7 ================= */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!b)return;const a=b.dataset.m3,c=CD(),vi=LANG==='vi';
+ if(a==='hole'){CADV.hole=CADV.hole?null:{...HOLE0(),...(CADV._holeLast||{})};if(CADV.hole&&CADV.hole.kind==='tap')holeSync();CADV.face=null;CADV.cp=null;CADV.dx=null;rCad();return;}
+ if(a==='hk'&&CADV.hole){CADV.hole.kind=b.dataset.k;if(b.dataset.k==='tap')holeSync();rCad();return;}
+ if(a==='hdone'){CADV._holeLast={...CADV.hole,last:null};CADV.hole=null;rCad();return;}
+ if(a==='h2cad'){holeToCad();rCad();return;}
+ if(a==='pk'){const f=c.feats.find(x=>x.id===CADV.pat);if(f){f.kind=b.dataset.k;persist();rCad();}return;}
+ if(a==='pdone'){CADV.pat=null;rCad();return;}
+ if(a==='pdel'){c.feats=c.feats.filter(x=>x.id!==CADV.pat);CADV.pat=null;persist();rCad();return;}
+ if(a==='fpat'){patNew(b.dataset.id);return;}
+ if(a==='params'){CADV.parP=!CADV.parP;rCad();return;}
+ if(a==='pclose'){CADV.parP=false;rCad();return;}
+ if(a==='padd'){const P=PARS();let i=P.length+1;while(P.some(p=>p.name==='p'+i))i++;P.push({name:'p'+i,ex:'1',refs:[]});parApply();persist();rCad();return;}
+ if(a==='pdelp'){PARS().splice(+b.dataset.i,1);persist();rCad();return;}
+ if(a==='fpar'){CADV.pbind=b.dataset.id;CADV.tiMenu=null;rCad();return;}
+ if(a==='pbclose'){CADV.pbind=null;rCad();return;}
+ if(a==='cyl'&&CADV.face&&CADV.face.cyl){const Y=CADV.face.cyl,k=U3(),cur=+(2*Y.r).toFixed(4),v=prompt(vi?'Đường kính mới (đang '+cur+')':'New diameter (now '+cur+')',cur);if(!v)return;const d=+v;if(!(d>0))return;
+  const f={id:cid(),type:'cylmod',on:true,c:Y.c.map(r4),ax:Y.ax.map(x=>+x.toFixed(6)),r0:+Y.r.toFixed(5),r1:d/2,len:+Y.len.toFixed(5),hole:Y.hole};f.op=cylmodOp(f);cPush();c.feats.push(f);CADV.face=null;persist();rCad();return;}
+ if(a==='shell'&&CADV.face){const k=U3(),v=prompt(vi?'Thành dày':'Wall thickness',k===1?'0.1':'2.5');if(!v||!(+v>0))return;shellFromFace(CADV.face,+v);CADV.face=null;return;}
+ if(a==='fmulti'){CADV.multi=!CADV.multi;CADV.faces=CADV.multi&&CADV.face&&!CADV.face.curved?[CADV.face]:[];CADV.face=null;rCad();return;}
+ if(a==='pressAll'&&CADV.faces&&CADV.faces.length){const grp=cid();let first=null;cPush();for(const F of CADV.faces){const sk=skNew(F.pl,(vi?'Mặt ':'Face ')+(SKS().length+1),null);for(const L of F.loops)for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];sk.ents.push({id:cid(),t:'line',a:p.map(r4),b:q.map(r4)});}
+   const mm=c.units==='mm',f={id:cid(),type:'extrude',op:'join',on:true,prof:sk.ents.map(x=>x.id),prof2:[],path:[],axis:'x',angle:360,start:0,plane:{...sk.pl},sk:sk.id,off:0,mv:[0,0,0],h:mm?5:0.25,dir:'up',z0:0,draft:0,topK:'',topR:0.06,botK:'',botR:0.06,shell:0,shellOpen:'top',grp};c.feats.push(f);first=first||f;}
+  CADV.faces=[];CADV.multi=false;CADV.face=null;CADV.dx={fid:first.id};persist();rCad();return;}});
+document.addEventListener('change',e=>{const t=e.target,c=CD();
+ if(CADV.hole&&['hd','hD','hcd','hcD','hsd','hsa','hthr'].includes(t.id)){const k={hd:'d',hD:'D',hcd:'cd',hcD:'cD',hsd:'sd',hsa:'sa',hthr:'thr'}[t.id];CADV.hole[k]=t.id==='hthr'?t.value:+t.value;if(k==='thr')holeSync();
+  const f=(c.feats||[]).find(x=>x.id===CADV.hole.last);if(f&&k!=='thr'){f[k]=+t.value;persist();}rCad();return;}
+ if(CADV.hole&&['hx','hy','hz'].includes(t.id)){const f=(c.feats||[]).find(x=>x.id===CADV.hole.last);if(f){f.o[{hx:0,hy:1,hz:2}[t.id]]=+t.value;persist();rCad();}return;}
+ if(t.dataset&&t.dataset.pat&&CADV.pat){const f=c.feats.find(x=>x.id===CADV.pat);if(!f)return;const k=t.dataset.pat,v=t.tagName==='SELECT'?t.value:+t.value;if(/^c[012]$/.test(k)){f.c=f.c||[0,0,0];f.c[+k[1]]=v;}else f[k]=v;persist();rCad();return;}
+ if(t.dataset&&t.dataset.par){const p=PARS()[+t.dataset.i];if(!p)return;if(t.dataset.par==='name'){const nm=t.value.trim().replace(/[^A-Za-z0-9_]/g,'_');if(/^[A-Za-z_]/.test(nm)&&!PARS().some(q=>q!==p&&q.name===nm)){p.name=nm;}else{toast(LANG==='vi'?'Tên phải bắt đầu bằng chữ và không trùng':'Names start with a letter and must be unique');}}else p.ex=t.value;const bad=parApply();if(bad)toast(LANG==='vi'?'Có tham số chưa tính được — kiểm tra tên trong phép tính':'Some parameters could not be worked out — check the names used');persist();rCad();return;}
+ if(t.dataset&&t.dataset.pb&&CADV.pbind){parBind(t.value,{t:'f',id:CADV.pbind,k:t.dataset.pb});rCad();return;}});
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ckp]');if(!b)return;const vi=LANG==='vi',c=CD(),k=(c.cons||[]).find(x=>x.id===b.dataset.ckp);if(!k)return;const P=PARS();
+ const nm=prompt(vi?'Tên tham số (có sẵn: '+(P.map(p=>p.name).join(', ')||'chưa có')+')':'Parameter name (have: '+(P.map(p=>p.name).join(', ')||'none')+')','');if(!nm)return;const n=nm.trim().replace(/[^A-Za-z0-9_]/g,'_');if(!/^[A-Za-z_]/.test(n))return;
+ if(!P.some(p=>p.name===n)){const e1=c.ents.find(x=>x.id===k.e1);P.push({name:n,ex:String(+(k.k==='cRad'&&e1&&e1.t==='circle'?2*k.v:k.v).toFixed(4)),refs:[]});}parBind(n,{t:'c',sk:CADV.sk||'main',id:k.id});render();toast((vi?'Đã gắn ':'Bound ')+n);});

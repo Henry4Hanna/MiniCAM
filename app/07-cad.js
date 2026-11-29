@@ -398,7 +398,7 @@ function cBaseSolid(){const c=CD(),T=Math.max(0.001,+c.T||0.5),lp=cLoops();if(!l
  const thru=[],pk=[];for(const l of lp.inner){const d=cDepth(l.e,T);if(d>=T-1e-6)thru.push(l.P);else pk.push({P:l.P,d});}
  let body=SO.extrude({outer:lp.outer.P,holes:thru,h:T,z0:0});let cut=[];for(const p of pk)cut=SO.union(cut,SO.extrude({outer:p.P,h:p.d+ex,z0:T-p.d}));return cut.length?SO.subtract(body,cut):body;}
 const cEntsOf=ids=>{const c=CD(),s=new Set(ids||[]);const pool=[c.ents,c._main||[],...((c.sks||[]).map(k=>k.ents))];const out=[],seen=new Set();for(const L of pool)for(const e of L)if(s.has(e.id)&&!seen.has(e.id)){seen.add(e.id);out.push(e);}return out;};
-function cFeatSolid(f){if(f.type==='mesh')return cMeshPolys(f);if(f.type==='edgeR')return edgeCutter(f);const c=CD(),q={coarse:36,normal:72,fine:120}[c.q||'normal'];const L=cLoopsE(cEntsOf(f.prof));if(!L.length)throw new Error('prof');
+function cFeatSolid(f){if(f.type==='mesh')return cMeshPolys(f);if(f.type==='hole')return holeSolid(f);if(f.type==='cylmod')return cylmodSolid(f);if(f.type==='edgeR')return edgeCutter(f);const c=CD(),q={coarse:36,normal:72,fine:120}[c.q||'normal'];const L=cLoopsE(cEntsOf(f.prof));if(!L.length)throw new Error('prof');
  const big=L.slice().sort((a,b)=>b.A-a.A)[0];const com={h:+f.h,dir:f.dir,z0:+f.z0||0,draft:+f.draft||0,topK:f.topK,topR:+f.topR||0,botK:f.botK,botR:+f.botR||0,shell:+f.shell||0,shellOpen:f.shellOpen,seg:8};let s=[];
  if(f.type==='extrude'){for(const l of L)s=SO.union(s,SO.extrude({...com,outer:l.outer,holes:l.holes}));}
  else if(f.type==='revolve'){let A=[0,0],u=[1,0];if(f.axis==='y')u=[0,1];else if(f.axis!=='x'){const e=c.ents.find(x=>x.id===f.axis);if(!e||!isLin(e))throw new Error('axis');A=e.a;u=[e.b[0]-e.a[0],e.b[1]-e.a[1]];}
@@ -413,8 +413,9 @@ const ferr=m=>{const v=FERR[m];return v?v[LANG==='vi'?0:1]:m;};
 function cSolid(){const c=CD();if(c._main){const keep=c.ents;c.ents=c._main;try{return cSolid0(c);}finally{c.ents=keep;}}return cSolid0(c);}
 function cSolid0(c){const key=JSON.stringify([c.ents,c.feats,c.base,c.T,c.q,(c.sks||[]).map(k=>k.ents)]);if(SOLC.key===key)return SOLC;const err={};let body=[];const t0=performance.now();
  if(c.base!==false){try{body=cBaseSolid();}catch(e){err.base=e.message;}}
- for(const f of c.feats||[]){if(!f.on)continue;if(f.type==='edgeR'){try{const R_=edgeResolve(f,body);if(!R_){err[f.id]='edge';continue;}const cut=f.chain?(()=>{const ch=edgeChain(R_,sharpEdges(body));return ch.segs.length>1?chainCutter(R_,ch):edgeCutter(R_);})():edgeCutter(R_);body=R_.cc?SO.union(body,cut):SO.subtract(body,cut);}catch(e){err[f.id]=e.message;}continue;}let s;try{s=cFeatSolid(f);}catch(e){err[f.id]=e.message;continue;}if(!s.length){err[f.id]='empty';continue;}
+ const RND=[];for(const f of c.feats||[]){if(!f.on)continue;window._curBody=body;if(f.type==='pattern'){if(typeof patApply==='function')body=patApply(body,f,c.feats,err);continue;}if(f.type==='edgeR'){try{const R_=edgeResolve(f,body);if(!R_){err[f.id]='edge';continue;}let segs=[{a:R_.a,b:R_.b}];const cut=f.chain?(()=>{const ch=edgeChain(R_,sharpEdges(body));if(ch.segs.length>1){segs=ch.closed?[]:[ch.segs[0],ch.segs[ch.segs.length-1]].map(q=>({a:q.a,b:q.b}));if(!ch.closed&&ch.segs.length>1){segs=[{a:ch.segs[0].a,b:ch.segs[0].b},{a:ch.segs[ch.segs.length-1].a,b:ch.segs[ch.segs.length-1].b}];}return chainCutter(R_,ch);}return edgeCutter(R_);})():edgeCutter(R_);body=R_.cc?SO.union(body,cut):SO.subtract(body,cut);if(!R_.cc&&f.kind!=='chamfer')for(const q of segs)RND.push({a:q.a,b:q.b,r:+f.r});}catch(e){err[f.id]=e.message;}continue;}let s;try{s=cFeatSolid(f);}catch(e){err[f.id]=e.message;continue;}if(!s.length){err[f.id]='empty';continue;}
   try{body=f.op==='cut'?SO.subtract(body,s):f.op==='int'?SO.intersect(body,s):SO.union(body,s);}catch(e){err[f.id]=e.message;}}
+ if(RND.length>=3&&typeof cornerBalls==='function')try{body=cornerBalls(body,RND);}catch(e){err.balls=e.message;}window._curBody=null;
  SOLC={key,ps:body,err,ms:performance.now()-t0};return SOLC;}
 function fNew(type){const c=CD(),R=cSolid(),b=R.ps.length?SO.box(R.ps):null,top=b?rr(b[5]):0;
  const f={id:cid(),type,op:'join',on:true,prof:[],prof2:[],path:[],axis:'x',angle:360,start:0,plane:'XY',off:0,mv:[0,0,0],h:type==='loft'?1:0.5,dir:'up',z0:type==='extrude'||type==='loft'?top:0,draft:0,topK:'',topR:0.06,botK:'',botR:0.06,shell:0,shellOpen:type==='sweep'?'ends':'top'};
@@ -610,6 +611,8 @@ function rail3Groups(vi){const L=(a,b)=>vi?a:b;
    ['data-p3="round"',L('Bo cạnh trên','Round top edges'),'<path d="M4 20V11a7 7 0 0 1 7-7h9"/><path d="M4 20h16"/>'],
    ['data-p3="cham"',L('Vát cạnh trên','Chamfer top edges'),'<path d="M4 20V9l5-5h11"/><path d="M4 20h16"/>'],
    ['data-p3="epick"',L('Chạm cạnh để bo','Tap edges to round'),'<path d="M4 20V11a7 7 0 0 1 7-7h9"/><circle cx="8.5" cy="8.5" r="2"/><path d="M14 14l6 6"/>',!!CADV.epick],
+   ['data-m3="hole"',L('Lỗ','Hole'),'<circle cx="12" cy="9" r="4"/><path d="M8 9v9l4 3 4-3V9"/>',!!CADV.hole],
+   ['data-m3="params"',L('Tham số','Parameters'),'<path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>',!!CADV.parP],
    ['data-m3="planes"',L('Mặt phẳng phụ','Construction plane'),'<path d="M3 15l6-8h12l-6 8z"/><path d="M12 11v10M9 18l3 3 3-3"/>'],
    ['data-p3="m3"',L('Đo 3D','Measure 3D'),'<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',!!CADV.m3],
    ['data-p3="pp"',L('Kéo mặt','Push / pull'),'<rect x="5" y="12" width="14" height="8" rx="1"/><path d="M12 10V3M9 6l3-3 3 3"/>',!!CADV.pp],

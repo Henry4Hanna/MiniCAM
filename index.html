@@ -609,7 +609,9 @@ body.dragging-op{overscroll-behavior:none}
 .m3ti.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 .m3ti.off{opacity:.5;text-decoration:line-through}
 .m3ti.err{border-color:#d93a3a;color:#ff8a8a}
-.m3p{z-index:4;flex-wrap:wrap}
+.m3p{z-index:4;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+.m3p>*{flex:none}
+.m3p::-webkit-scrollbar{display:none}
 .ins3d.full .sec3{bottom:82px!important;z-index:6}
 .skban{position:absolute;left:50%;transform:translateX(-50%);top:52px;z-index:6;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--panel,#1c2128) 94%,transparent);border:1px solid var(--acc);box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 20px);flex-wrap:wrap;font-size:13px}
 </style>
