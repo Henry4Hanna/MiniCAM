@@ -11,7 +11,7 @@ Open `index.html` in a browser, or turn on GitHub Pages (Settings → Pages → 
 
 ## Files
 - `index.html` — layout and styles
-- `app.js` — app screens (Program, Nest, Tools, Materials, Fixtures, Simulator, Calculator, Setup sheet, Learning, Help, Settings, About)
+- `app/01…08-*.js` — app screens, split into 8 parts that load in order and share one scope (Program, Nest, Tools, Materials, Fixtures, Simulator, Calculator, Setup sheet, Learning, Help, Settings, About)
 - `engine.js` — geometry, toolpaths, feeds & speeds, posts
 - `solid.js` — 3D solid kernel for the CAD tab: booleans (join / cut / intersect), extrude, revolve, sweep, loft, draft, shell, edge fillet / chamfer, STL out
 - `lessons.js` — shop feed data
