@@ -36,9 +36,20 @@ function all(root){const o=[];for(const n of nodes(root))for(const p of n.ps)o.p
 const cl=ps=>ps.map(p=>({v:p.v,n:p.n,w:p.w}));
 function box3(ps){const b=[1e18,1e18,1e18,-1e18,-1e18,-1e18];for(const p of ps)for(const v of p.v)for(let k=0;k<3;k++){if(v[k]<b[k])b[k]=v[k];if(v[k]>b[k+3])b[k+3]=v[k];}return b;}
 const apart=(A,B)=>{const a=box3(A),b=box3(B);for(let k=0;k<3;k++)if(a[k+3]<b[k]-1e-7||b[k+3]<a[k]-1e-7)return true;return false;};
-function union(a,b){if(!a.length)return cl(b);if(!b.length)return cl(a);if(apart(a,b))return cl(a).concat(cl(b));const A=node(),B=node();build(A,cl(a));build(B,cl(b));clipTo(A,B);clipTo(B,A);invert(B);clipTo(B,A);invert(B);build(A,all(B));return all(A);}
-function subtract(a,b){if(!a.length)return[];if(!b.length||apart(a,b))return cl(a);const A=node(),B=node();build(A,cl(a));build(B,cl(b));invert(A);clipTo(A,B);clipTo(B,A);invert(B);clipTo(B,A);invert(B);build(A,all(B));invert(A);return all(A);}
-function intersect(a,b){if(!a.length||!b.length||apart(a,b))return[];const A=node(),B=node();build(A,cl(a));build(B,cl(b));invert(A);clipTo(B,A);invert(B);clipTo(A,B);clipTo(B,A);build(A,all(B));invert(A);return all(A);}
+
+/* booleans in the Rust → WebAssembly kernel (rust/geo.rs); null = use the JavaScript BSP below */
+function wasmBool(op,a,b){const G=typeof window!=='undefined'&&window.GEOW;if(!G)return null;
+ let n=2;for(const P of[a,b])for(const p of P)n+=5+3*p.v.length;const inB=n*8;
+ for(let mult=24;mult<=400;mult*=2){const bytes=Math.max(8<<20,inB*mult),oI=G.base,oA=oI+((inB+63)&~63);if(bytes>3.6e8||!G.need(oA-G.base+bytes))break;
+  const D=G.f64(oI,n);D[0]=a.length;D[1]=b.length;let r=2;for(const P of[a,b])for(const p of P){const V=p.v;D[r]=V.length;D[r+1]=p.n[0];D[r+2]=p.n[1];D[r+3]=p.n[2];D[r+4]=p.w;r+=5;for(const v of V){D[r]=v[0];D[r+1]=v[1];D[r+2]=v[2];r+=3;}}
+  let c;try{c=G.x.csg(op,oI,oA,bytes|0);}catch(e){G.stats.fail++;return null;}if(c<0)continue;
+  const I=G.u32(G.x.csg_info(),8),head=I[0]|0,VX=G.f64(I[1],I[7]*3),PS=new Uint32Array(G.x.memory.buffer,I[2]),PK=new Uint32Array(G.x.memory.buffer,I[3]),PL=new Float64Array(G.x.memory.buffer,I[4]),PN=new Int32Array(G.x.memory.buffer,I[5]);
+  const out=new Array(c);let l=head,k=0;while(l>=0&&k<c){const vs=PS[l],kk=PK[l],V=new Array(kk);for(let i=0;i<kk;i++){const o=(vs+i)*3;V[i]=[VX[o],VX[o+1],VX[o+2]];}out[k++]=({v:V,n:[PL[4*l],PL[4*l+1],PL[4*l+2]],w:PL[4*l+3]});l=PN[l];}
+  G.stats.csg++;return out;}
+ G.stats.fail++;return null;}
+function union(a,b){if(!a.length)return cl(b);if(!b.length)return cl(a);if(apart(a,b))return cl(a).concat(cl(b));{const r=wasmBool(0,a,b);if(r)return r;}const A=node(),B=node();build(A,cl(a));build(B,cl(b));clipTo(A,B);clipTo(B,A);invert(B);clipTo(B,A);invert(B);build(A,all(B));return all(A);}
+function subtract(a,b){if(!a.length)return[];if(!b.length||apart(a,b))return cl(a);{const r=wasmBool(1,a,b);if(r)return r;}const A=node(),B=node();build(A,cl(a));build(B,cl(b));invert(A);clipTo(A,B);clipTo(B,A);invert(B);clipTo(B,A);invert(B);build(A,all(B));invert(A);return all(A);}
+function intersect(a,b){if(!a.length||!b.length||apart(a,b))return[];{const r=wasmBool(2,a,b);if(r)return r;}const A=node(),B=node();build(A,cl(a));build(B,cl(b));invert(A);clipTo(B,A);invert(B);clipTo(A,B);clipTo(B,A);build(A,all(B));invert(A);return all(A);}
 
 /* ---------- 2D helpers ---------- */
 const area2=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};

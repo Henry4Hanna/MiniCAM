@@ -2,6 +2,16 @@
 (function(root){
 'use strict';
 const TAU=Math.PI*2, D2R=Math.PI/180;
+/* ---- Rust → WebAssembly geometry kernel (rust/geo.rs): solid booleans, offset distance field, STL height map.
+   Falls back to the JavaScript code below when WebAssembly is missing or memory cannot grow. ---- */
+const GEOW=(()=>{try{const B=(typeof window!=='undefined')&&window.GEOWASM_B64;if(!B||typeof WebAssembly==='undefined'||(typeof location!=='undefined'&&/nowasm|nogeo/.test(location.search)))return null;
+  const b=Uint8Array.from(atob(B),c=>c.charCodeAt(0)),x=new WebAssembly.Instance(new WebAssembly.Module(b),{}).exports,base=(x.__heap_base.value+63)&~63;
+  return{x,base,stats:{csg:0,field:0,hmap:0,clmap:0,fail:0},
+   need(n){const m=x.memory,cur=m.buffer.byteLength,want=base+n+64;if(want>cur){if(want>6e8)return false;try{m.grow(Math.ceil((want-cur)/65536));}catch(e){return false;}}return true;},
+   f64(o,n){return new Float64Array(x.memory.buffer,o,n);},f32(o,n){return new Float32Array(x.memory.buffer,o,n);},i32(o,n){return new Int32Array(x.memory.buffer,o,n);},u32(o,n){return new Uint32Array(x.memory.buffer,o,n);}};}catch(e){return null;}})();
+if(typeof window!=='undefined')window.GEOW=GEOW;
+const al64=v=>(v+63)&~63;
+
 const hyp=Math.hypot;
 const dist=(a,b)=>hyp(a[0]-b[0],a[1]-b[1]);
 function area(p){let a=0;for(let i=0,n=p.length;i<n;i++){const q=p[i],r=p[(i+1)%n];a+=q[0]*r[1]-r[0]*q[1];}return a/2;}
@@ -270,6 +280,10 @@ function makeField(loops,h,maxCells){
   function nearest(px,py){let best=1e18,bx=0,by=0;const ci=Math.min(bnx-1,Math.max(0,Math.floor((px-x0)/B))),cj=Math.min(bny-1,Math.max(0,Math.floor((py-y0)/B)));const seen=new Set();
     for(let r=0;r<Math.max(bnx,bny);r++){for(let j=cj-r;j<=cj+r;j++){if(j<0||j>=bny)continue;for(let i=ci-r;i<=ci+r;i++){if(i<0||i>=bnx)continue;if(r&&j!==cj-r&&j!==cj+r&&i!==ci-r&&i!==ci+r)continue;for(const s of bins[j*bnx+i]){if(seen.has(s))continue;seen.add(s);const q=segD(s,px,py);if(q[0]<best){best=q[0];bx=q[1];by=q[2];}}}}if(best<=r*B)break;}
     return[bx,by,best];}
+  let F=null,fmax=-1e9;
+  if(GEOW){try{const m_=Math.max(nx,ny),oS=GEOW.base,oF=oS+al64(ns*32),oX=oF+al64(N*4),need=oX-GEOW.base+N*13+48*m_+8*ns+512;
+    if(GEOW.need(need)){GEOW.f64(oS,ns*4).set(S);fmax=GEOW.x.field(oS,ns,x0,y0,h,nx,ny,oF,oX);F=GEOW.f32(oF,N).slice();GEOW.stats.field++;}}catch(e){F=null;fmax=-1e9;GEOW.stats.fail++;}}
+  if(!F){
   // inside mask (even-odd scanline)
   const ins=new Uint8Array(N);
   for(let j=0;j<ny;j++){const y=y0+j*h,xs=[];for(let s=0;s<ns;s++){const ay=S[4*s+1],cy=S[4*s+3];if((ay>y)!==(cy>y)){const ax=S[4*s],cx=S[4*s+2];xs.push(ax+(y-ay)*(cx-ax)/(cy-ay));}}xs.sort((a,b)=>a-b);
@@ -282,8 +296,9 @@ function makeField(loops,h,maxCells){
   function edt1(n){let k=0;v[0]=0;z[0]=-1e300;z[1]=1e300;for(let q=1;q<n;q++){let s=((tmp[q]+q*q)-(tmp[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((tmp[q]+q*q)-(tmp[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e300;}k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;out[q]=(q-v[k])*(q-v[k])+tmp[v[k]];}}
   for(let i=0;i<nx;i++){for(let j=0;j<ny;j++)tmp[j]=f[j*nx+i];edt1(ny);for(let j=0;j<ny;j++)f[j*nx+i]=out[j];}
   for(let j=0;j<ny;j++){for(let i=0;i<nx;i++)tmp[i]=f[j*nx+i];edt1(nx);for(let i=0;i<nx;i++)f[j*nx+i]=out[i];}
-  const F=new Float32Array(N);let fmax=-1e9;
+  F=new Float32Array(N);
   for(let k=0;k<N;k++){const d=ex[k]>=0?ex[k]:Math.sqrt(f[k])*h;F[k]=ins[k]?d:-d;if(F[k]>fmax)fmax=F[k];}
+  }
   function sample(x,y){const fi=(x-x0)/h,fj=(y-y0)/h;let i=Math.floor(fi),j=Math.floor(fj);if(i<0||j<0||i>=nx-1||j>=ny-1)return -1e9;const tx=fi-i,ty=fj-j,k=j*nx+i;return F[k]*(1-tx)*(1-ty)+F[k+1]*tx*(1-ty)+F[k+nx]*(1-tx)*ty+F[k+nx+1]*tx*ty;}
   function inside(pt){let c=false;for(const p of loops)if(pip(pt,p))c=!c;return c;}
   function signed(x,y){const q=nearest(x,y);return inside([x,y])?q[2]:-q[2];}
@@ -778,7 +793,12 @@ function genSwarf(op,ctx,mb,W){
     mb.rapid(null,null,ctx.clear);mb.o.push({t:'tcpc',on:false});}
 }
 /* ---------- 3D from mesh: heightmap, drop-cutter ---------- */
+const TRI64=new WeakMap();
+function triF64(T){let a=TRI64.get(T);if(a&&a.length===T.length*9)return a;a=new Float64Array(T.length*9);for(let i=0,o=0;i<T.length;i++,o+=9){const t=T[i];for(let k=0;k<9;k++)a[o+k]=t[k];}TRI64.set(T,a);return a;}
 function meshHeightmap(T,sc,dx,dy,zTop,floor,res){
+  if(GEOW&&T.length){try{const A=triF64(T),oT=GEOW.base,oB=oT+al64(A.length*8);if(GEOW.need(oB-GEOW.base+64)){GEOW.f64(oT,A.length).set(A);GEOW.x.tri_box(oT,T.length,sc,dx,dy,oB);const b=Array.from(GEOW.f64(oB,4));
+    const pad=res*2,x0=b[0]-pad,y0=b[1]-pad,nx=Math.ceil((b[2]-b[0]+2*pad)/res)+1,ny=Math.ceil((b[3]-b[1]+2*pad)/res)+1,oH=oB+64;
+    if(GEOW.need(oH-GEOW.base+nx*ny*4)){const H=GEOW.f32(oH,nx*ny);H.fill(floor);GEOW.x.hmap(oT,T.length,sc,dx,dy,zTop,x0,y0,res,nx,ny,oH);GEOW.stats.hmap++;return{h:GEOW.f32(oH,nx*ny).slice(),nx,ny,x0,y0,res};}}}catch(e){GEOW.stats.fail++;}}
   let b=[1e18,1e18,-1e18,-1e18];for(const t of T)for(let k=0;k<9;k+=3)bbox([[t[k]*sc+dx,t[k+1]*sc+dy]],b);
   const pad=res*2,x0=b[0]-pad,y0=b[1]-pad,nx=Math.ceil((b[2]-b[0]+2*pad)/res)+1,ny=Math.ceil((b[3]-b[1]+2*pad)/res)+1,h=new Float32Array(nx*ny).fill(floor);
   for(const t of T){const P=[[t[0]*sc+dx,t[1]*sc+dy,t[2]*sc-zTop],[t[3]*sc+dx,t[4]*sc+dy,t[5]*sc-zTop],[t[6]*sc+dx,t[7]*sc+dy,t[8]*sc-zTop]];
@@ -788,6 +808,8 @@ function meshHeightmap(T,sc,dx,dy,zTop,floor,res){
       if(l1<-1e-6||l2<-1e-6||l3<-1e-6)continue;const z=l1*P[0][2]+l2*P[1][2]+l3*P[2][2];const k=j*nx+i;if(z>h[k])h[k]=z;}}
   return{h,nx,ny,x0,y0,res};}
 function clMap(hm,tool,leave){const{h,nx,ny,res}=hm,r=tool.dia/2,n=Math.ceil(r/res),K=[];for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=hyp(i,j)*res;if(d>r)continue;let z=0;if(tool.type==='ball')z=r-Math.sqrt(Math.max(0,r*r-d*d));else if(tool.type==='bull'){const c=tool.cornerR||0.03;z=d>r-c?c-Math.sqrt(Math.max(0,c*c-(d-(r-c))**2)):0;}K.push(j,i,z);}
+  if(GEOW){try{const kn=K.length/3,oH=GEOW.base,oK=oH+al64(nx*ny*4),oZ=oK+al64(kn*8),oC=oZ+al64(kn*8);if(GEOW.need(oC-GEOW.base+nx*ny*4)){GEOW.f32(oH,nx*ny).set(h);const KI=GEOW.i32(oK,kn*2),KZ=GEOW.f64(oZ,kn);for(let q=0;q<kn;q++){KI[2*q]=K[3*q];KI[2*q+1]=K[3*q+1];KZ[q]=K[3*q+2];}
+    GEOW.x.clmap(oH,nx,ny,oK,oZ,kn,leave||0,oC);GEOW.stats.clmap++;return GEOW.f32(oC,nx*ny).slice();}}catch(e){GEOW.stats.fail++;}}
   const cl=new Float32Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let m=-1e9;for(let q=0;q<K.length;q+=3){const jj=j+K[q],ii=i+K[q+1];if(jj<0||ii<0||jj>=ny||ii>=nx)continue;const v=h[jj*nx+ii]-K[q+2];if(v>m)m=v;}cl[j*nx+i]=m+(leave||0);}return cl;}
 function gen3D(op,ctx,mb,W){
   const hm=ctx.hm;if(!hm){W.push('mesh');return;}const tl=ctx.tool,cl=clMap(hm,tl,op.leave||0),{nx,ny,x0,y0,res}=hm,step=Math.max(op.woc||tl.dia*0.15,res);
