@@ -1058,14 +1058,15 @@ function genOp(op,ctx){
 /* ---------- post: G-code ---------- */
 function post(prog,cfg){
   if(cfg.arcfit)prog=arcFit(prog,cfg.units==='mm'?0.0127:0.0005);
-  const mm=cfg.units==='mm',dp=mm?3:4,fmt=v=>{let s=(+v).toFixed(dp);s=s.replace(/0+$/,'').replace(/\.$/,'');if(s==='-0')s='0';return s;},ff=v=>(+v).toFixed(1).replace(/\.0$/,'');
+  // Fanuc / Haas read a number with no decimal point as the smallest unit (Z1 = 0.0001"), so every coordinate and feed keeps its point: Z1. F20.
+  const mm=cfg.units==='mm',dp=mm?3:4,fmt=v=>{let s=(+v).toFixed(dp);s=s.replace(/0+$/,'');if(s==='-0.'||s==='-.')s='0.';return s;},ff=v=>{const t=(+v).toFixed(1).replace(/0$/,'');return t;};
   const out=[];let n=0;const line=s=>{if(cfg.lineNums&&s[0]!=='%'&&s[0]!=='('){n+=10;out.push('N'+n+' '+s);}else out.push(s);};
   const cm=s=>'('+String(s).toUpperCase().replace(/[()]/g,'').slice(0,60)+')';
   line('%');line('O'+String(cfg.progNo||1001).padStart(4,'0')+' '+cm(cfg.name||'PART'));
   (cfg.header||[]).forEach(h=>line(cm(h)));
   line((mm?'G21':'G20')+' G17 G40 G49 G80 G90');
   if(cfg.wearComp)line(cm('CUTTER COMP G41 - D = WEAR ONLY - PATH AT TOOL CENTER'));
-  let mg=-1,mf=-1,first=true,cx=null,cy=null,cz=null,ca=null,cb=null,cc=null,inv=false,tcpc=false,comp=null,compOn=false;const compOff=()=>{if(compOn){line('G40');compOn=false;mg=-1;}comp=null;};const fa=v=>(+v).toFixed(3).replace(/\.?0+$/,'')||'0';
+  let mg=-1,mf=-1,first=true,cx=null,cy=null,cz=null,ca=null,cb=null,cc=null,inv=false,tcpc=false,comp=null,compOn=false;const compOff=()=>{if(compOn){line('G40');compOn=false;mg=-1;}comp=null;};const fa=v=>{let t=(+v).toFixed(3).replace(/0+$/,'');if(t==='-0.')t='0.';return t;};
   for(const blk of prog){
     if(blk.t==='op'){compOff();line(cm(blk.name));continue;}
     if(blk.t==='comp'){comp={side:blk.side||'G41',d:blk.d};continue;}
@@ -1080,7 +1081,7 @@ function post(prog,cfg){
       line(cm('T'+t.num+' '+t.desc));line('T'+t.num+' M06');first=false;mg=-1;mf=-1;cx=cy=cz=null;continue;}
     if(blk.t==='spin'){line('S'+Math.round(blk.s)+' M03');if((blk.first||cfg.restart)&&cfg.post!=='prototrak')line('G54');continue;}
     if(blk.t==='g43'){line('G00 G90 X'+fmt(blk.x)+' Y'+fmt(blk.y));line('G43 H'+blk.h+' Z'+fmt(cfg.clear));if(cfg.coolant)line('M08');cx=blk.x;cy=blk.y;cz=cfg.clear;mg=0;continue;}
-    if(blk.t==='cycle'){const c=blk;if(inv){line('G94');inv=false;}let s=(c.kind)+' G98 X'+fmt(c.pts[0][0])+' Y'+fmt(c.pts[0][1])+' Z'+fmt(c.z)+' R'+fmt(c.r);if(c.kind==='G83'||c.kind==='G73')s+=' Q'+fmt(c.q);if(c.kind==='G82'||c.kind==='G86')s+=' P'+(cfg.post==='haas'?(+c.p).toFixed(2).replace(/\.?0+$/,''):Math.round(c.p*1000));s+=' F'+ff(c.f);line(s);
+    if(blk.t==='cycle'){const c=blk;if(inv){line('G94');inv=false;}if(c.kind==='G84'&&cfg.post==='fanuc')line('M29 S'+Math.round(c.s||300)+' (RIGID TAP MODE)');let s=(c.kind)+' G98 X'+fmt(c.pts[0][0])+' Y'+fmt(c.pts[0][1])+' Z'+fmt(c.z)+' R'+fmt(c.r);if(c.kind==='G83'||c.kind==='G73')s+=' Q'+fmt(c.q);if(c.kind==='G82'||c.kind==='G86')s+=' P'+(cfg.post==='haas'?(+c.p).toFixed(2).replace(/\.?0+$/,''):Math.round(c.p*1000));s+=' F'+ff(c.f);line(s);
       for(let i=1;i<c.pts.length;i++)line('X'+fmt(c.pts[i][0])+' Y'+fmt(c.pts[i][1]));line('G80');mg=-1;cx=c.pts[c.pts.length-1][0];cy=c.pts[c.pts.length-1][1];cz=c.clear;continue;}
     if(blk.g!==undefined){let s='';if(blk.g!==mg||blk.g>1){s+=(blk.g===0?'G00':blk.g===1?'G01':blk.g===2?'G02':'G03')+' ';mg=blk.g;}
       if(blk.x!==cx||blk.g>1)s+='X'+fmt(blk.x)+' ';if(blk.y!==cy||blk.g>1)s+='Y'+fmt(blk.y)+' ';if(blk.z!==cz)s+='Z'+fmt(blk.z)+' ';
@@ -1171,7 +1172,7 @@ function genLathe(op,L){const o=[];const D0=L.stockD,R0=D0/2,P=L.prof,zEnd=P[P.l
   else if(op.type==='ldrill'){const zb=-(op.depth||0.75),q=op.peck||0.2;G0(0,zs);for(let zz=-q;;zz-=q){const zt=Math.max(zb,zz);G1(0,zt,f);G0(0,zs);if(zt<=zb+1e-9)break;G0(0,zt+0.02);}G0(safeX,zs);}
   else if(op.type==='lpart'){const zz=(zEnd||-(L.len||2))-(L.toolW||0.125);G0(R0*2+0.1,zz);for(let xd=R0*2-0.1;xd>-0.03;xd-=0.1){G1(Math.max(-0.03,xd),zz,f);G0(Math.max(-0.03,xd)+0.02,zz);}G1(-0.03,zz,f);G0(safeX,zz);G0(null,zs);}
   return o;}
-function postLathe(prog,cfg){const sie=cfg.post==='siemens',mm=cfg.units==='mm',dp=mm?3:4,k=mm?25.4:1,fmt=v=>{let s=(+v*k).toFixed(dp).replace(/0+$/,'').replace(/\.$/,'');return s==='-0'?'0':s;},fr=v=>(+v*k).toFixed(mm?3:4).replace(/0+$/,'').replace(/\.$/,'');
+function postLathe(prog,cfg){const sie=cfg.post==='siemens',mm=cfg.units==='mm',dp=mm?3:4,k=mm?25.4:1,fmt=v=>{let s=(+v*k).toFixed(dp).replace(/0+$/,'');if(sie)s=s.replace(/\.$/,'');if(s==='-0'||s==='-0.')s=sie?'0':'0.';return s;},fr=v=>{let s=(+v*k).toFixed(mm?3:4).replace(/0+$/,'');if(sie)s=s.replace(/\.$/,'');return s;};
   const out=[];const cmt=s=>sie?'; '+s:'('+String(s).toUpperCase().replace(/[()]/g,'')+')';
   if(!sie){out.push('%');out.push('O'+String(cfg.progNo||3001).padStart(4,'0')+' '+cmt(cfg.name||'LATHE'));}else out.push(cmt((cfg.name||'LATHE')+' - MINI CAM'));
   (cfg.header||[]).forEach(h=>out.push(cmt(h)));out.push(sie?(mm?'G710':'G700')+' G18 G90 G95 DIAMON':(mm?'G21':'G20')+' G18 G40 G80 G99');
