@@ -111,7 +111,7 @@ function m3TiMenu(){const vi=LANG==='vi',m=CADV.tiMenu,c=CD();const f=m.k==='f'?
  return`<div class="sec3 m3p" style="bottom:52px">${f?b('fedit',vi?'Sửa':'Edit')+(f.type==='extrude'?b('fdrag',vi?'Kéo lại':'Drag'):'')+(f.type!=='pattern'&&f.type!=='edgeR'?b('fpat',vi?'Nhân mảng':'Pattern'):'')+(PFIELDS[f.type]?b('fpar',vi?'Tham số':'Params'):'')+b('ftog',f.on!==false?(vi?'Tắt':'Suppress'):(vi?'Bật':'Unsuppress'))+b('fup','◀')+b('fdn','▶')+b('fdel',vi?'Xóa':'Delete'):b('skedit',vi?'Sửa phác thảo':'Edit sketch')+b('sktog',sk.hide?(vi?'Hiện':'Show'):(vi?'Ẩn':'Hide'))+b('skdel',vi?'Xóa':'Delete')}<button class="mini" data-m3="timenu0" aria-label="${vi?'Đóng':'Close'}">✕</button></div>`;}
 
 /* ---------- events ---------- */
-document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!b)return;const a=b.dataset.m3,c=CD(),vi=LANG==='vi';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m3]');if(!b)return;if(b.closest('.crail')){CADV.fly3=null;CADV.fly=null;}const a=b.dataset.m3,c=CD(),vi=LANG==='vi';
  if(a==='sketch'&&CADV.face){const F=CADV.face,sk=skNew(F.pl,null,F.loops);CADV.face=null;skEnter(sk.id);return;}
  if(a==='press'&&CADV.face){const F=CADV.face,sk=skNew(F.pl,(vi?'Mặt ':'Face ')+(SKS().length+1),null);for(const L of F.loops)for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length];sk.ents.push({id:cid(),t:'line',a:p.map(r4),b:q.map(r4)});}
   const ids=sk.ents.map(x=>x.id);CADV.face=null;m3StartExtrude(sk,ids);return;}
@@ -141,7 +141,7 @@ function m3Wire(){const cv=$('#cad3d');if(!cv)return;m3Touch(cv);if(cv._m3)retur
   let d=drag.d0+((x-drag.x)*dx+(y-drag.y)*dy)/L2;const st=CD().units==='mm'?0.5:0.01;d=Math.round(d/st)*st;if(Math.abs(d)<st)d=d<0?-st:st;
   if(d!==m3Dist(A.f)){m3SetDistGrp(A.f,d);if(!drag.raf)drag.raf=requestAnimationFrame(()=>{drag&&(drag.raf=0);cad3D();const i=$('#m3d');if(i)i.value=+m3Dist(A.f).toFixed(4);});}},true);
  const up=e=>{if(drag){e.stopImmediatePropagation();drag=null;persist();rCad();return;}
-  if(!dn)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const moved=Math.hypot(x-dn.x,y-dn.y);dn=null;
+  if(!dn)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const moved=Math.hypot(x-dn.x,y-dn.y);dn=null;if(moved<=6)window._m3tapT=performance.now();
   if(moved>6||S.tab!=='solid'||CADV.epick||CADV.m3||CADV.pp||CADV.dx||CADV.cp||CADV.pat)return;if(CADV.hole){holePlace(x,y);return;}const F=faceAt(x,y);
   if(CADV.multi){if(F&&F.loops.length&&!F.curved){CADV.faces=CADV.faces||[];const i=CADV.faces.findIndex(q=>Math.abs(q.w-F.w)<1e-6&&v3d(q.n,F.n)>0.9999&&q.polys[0]===F.polys[0]);if(i>=0)CADV.faces.splice(i,1);else CADV.faces.push(F);}rCad();return;}CADV.face=F&&(F.loops.length||F.curved)?F:null;CADV.cp=null;rCad();};
  cv.addEventListener('pointerup',up,true);
@@ -188,7 +188,7 @@ document.addEventListener('input',e=>{if(!CADV.cp)return;if(e.target.id==='cpo')
 /* ================= touch: two fingers pinch to zoom and drag to pan (one finger still orbits) ================= */
 function m3Touch(cv){if(cv._m3t)return;cv._m3t=1;const P=new Map();let T=null,sup=false;
  const mid=()=>{const[a,b]=[...P.values()];return{m:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:Math.hypot(a[0]-b[0],a[1]-b[1])};};
- cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===2){const M=mid();T={...M,z:CADV.zoom||1,pan:(CADV.pan3||[0,0,0]).slice()};sup=true;e.stopImmediatePropagation();}},true);
+ cv.addEventListener('pointerdown',e=>{if(e.isPrimary){P.clear();T=null;sup=false;}P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===2){const M=mid();T={...M,z:CADV.zoom||1,pan:(CADV.pan3||[0,0,0]).slice()};sup=true;e.stopImmediatePropagation();}},true);
  cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,[e.clientX,e.clientY]);if(sup)e.stopImmediatePropagation();if(!T||P.size<2)return;const M=mid();
   CADV.zoom=Math.min(12,Math.max(0.2,T.z*M.d/Math.max(10,T.d)));
   // screen drag → world shift in the view plane
@@ -337,3 +337,6 @@ document.addEventListener('change',e=>{const t=e.target,c=CD();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ckp]');if(!b)return;const vi=LANG==='vi',c=CD(),k=(c.cons||[]).find(x=>x.id===b.dataset.ckp);if(!k)return;const P=PARS();
  const nm=prompt(vi?'Tên tham số (có sẵn: '+(P.map(p=>p.name).join(', ')||'chưa có')+')':'Parameter name (have: '+(P.map(p=>p.name).join(', ')||'none')+')','');if(!nm)return;const n=nm.trim().replace(/[^A-Za-z0-9_]/g,'_');if(!/^[A-Za-z_]/.test(n))return;
  if(!P.some(p=>p.name===n)){const e1=c.ents.find(x=>x.id===k.e1);P.push({name:n,ex:String(+(k.k==='cRad'&&e1&&e1.t==='circle'?2*k.v:k.v).toFixed(4)),refs:[]});}parBind(n,{t:'c',sk:CADV.sk||'main',id:k.id});render();toast((vi?'Đã gắn ':'Bound ')+n);});
+
+/* a finger tap on the 3D view re-draws the panels under the finger: swallow the click the browser sends right after it */
+document.addEventListener('click',e=>{if(window._m3tapT&&performance.now()-window._m3tapT<450&&!e.target.closest('#cad3d')){window._m3tapT=0;e.stopPropagation();e.preventDefault();}},true);

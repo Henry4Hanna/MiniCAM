@@ -206,10 +206,11 @@ function verifyAll(){const vi=LANG==='vi',R=[],add=(lvl,txt,fix)=>R.push({lvl,tx
  const pk=peakForce();if(pk.f>0){const sf=C.fixtureHold(S.fixture)/pk.f;if(sf<3)add('warn',`${vi?'Lực giữ':'Holding'} ${sf.toFixed(1)}× < 3×`);}
  for(const w_ of axisLimitWarn())add('bad',w_);
  return R;}
-function postGate(){const R=verifyAll(),vi=LANG==='vi',bad=R.filter(r=>r.lvl==='bad'),warn=R.filter(r=>r.lvl==='warn');const ic={bad:'⛔',warn:'⚠️',info:'ℹ️'};
+function postGate(){const R=verifyAll(),vi=LANG==='vi',SR=typeof shopRules==='function'?shopRules():[],bad=R.filter(r=>r.lvl==='bad').concat(SR.filter(r=>r.lvl==='bad')),warn=R.filter(r=>r.lvl==='warn');const ic={bad:'⛔',warn:'⚠️',info:'ℹ️'};
  openSheet(`<div class="grab"></div><h2 style="margin:0 0 6px">${bad.length?(vi?'Xuất bị chặn':'Post blocked'):(vi?'Kiểm tra trước khi xuất':'Pre-post check')}</h2>
  <p class="sub" style="margin:0 0 10px">${bad.length?(vi?`${bad.length} lỗi phải sửa — chưa ghi file nào.`:`${bad.length} problem(s) — no file written.`):(vi?'Không có lỗi chặn. Vẫn nên chạy khô (nâng Z) trước khi cắt thật.':'Nothing blocking. Still dry-run with Z raised before cutting.')}</p>
  <div style="display:grid;gap:6px">${R.length?R.map(r=>`<div style="display:flex;gap:8px;padding:8px 10px;border-radius:10px;background:${r.lvl==='bad'?'color-mix(in srgb,#d93a3a 12%,transparent)':r.lvl==='warn'?'color-mix(in srgb,#e0a100 12%,transparent)':'var(--panel2)'}"><span>${ic[r.lvl]}</span><span style="flex:1;font-size:14px">${esc(r.txt)}${r.fix?`<br><span class="sub" style="font-size:12.5px">→ ${esc(r.fix)}</span>`:''}</span></div>`).join(''):`<div style="padding:10px;border-radius:10px;background:color-mix(in srgb,#1c9b5f 14%,transparent)">${ico('ok')} ${vi?'Tất cả kiểm tra đều đạt: dao, tốc độ, hành trình, va chạm, khoét lố, độ sâu khoan.':'All checks passed: tools, speeds, travel, collisions, gouges, drill reach.'}</div>`}</div>
+ ${typeof shopHTML==='function'?shopHTML():''}
  <div class="row" style="margin-top:14px;gap:8px">${bad.length?`<button class="btn" data-act="gateForce">${vi?'Vẫn xuất (tôi đã kiểm tra)':'Post anyway (I checked)'}</button>`:`<button class="btn pri" data-act="gateForce">${IC.save}${vi?'Xuất G-code':'Post G-code'}</button>`}<button class="btn" data-act="closeSheet">${vi?'Đóng':'Close'}</button></div>`);}
 /* ================= USER GUIDE (structured like a desktop CAM manual, with app screenshots) ================= */
 const GP=(id,t,img,en,vi,go)=>({id,t,img,en,vi,go});
