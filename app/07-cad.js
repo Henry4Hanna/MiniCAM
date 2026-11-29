@@ -610,6 +610,7 @@ function rail3Groups(vi){const L=(a,b)=>vi?a:b;
    ['data-p3="round"',L('Bo cạnh trên','Round top edges'),'<path d="M4 20V11a7 7 0 0 1 7-7h9"/><path d="M4 20h16"/>'],
    ['data-p3="cham"',L('Vát cạnh trên','Chamfer top edges'),'<path d="M4 20V9l5-5h11"/><path d="M4 20h16"/>'],
    ['data-p3="epick"',L('Chạm cạnh để bo','Tap edges to round'),'<path d="M4 20V11a7 7 0 0 1 7-7h9"/><circle cx="8.5" cy="8.5" r="2"/><path d="M14 14l6 6"/>',!!CADV.epick],
+   ['data-m3="planes"',L('Mặt phẳng phụ','Construction plane'),'<path d="M3 15l6-8h12l-6 8z"/><path d="M12 11v10M9 18l3 3 3-3"/>'],
    ['data-p3="m3"',L('Đo 3D','Measure 3D'),'<path d="M3 17l14-14 4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',!!CADV.m3],
    ['data-p3="pp"',L('Kéo mặt','Push / pull'),'<rect x="5" y="12" width="14" height="8" rx="1"/><path d="M12 10V3M9 6l3-3 3 3"/>',!!CADV.pp],
    ['data-fx="add" data-ft="loft"','Loft','<rect x="4" y="15" width="16" height="5" rx="1"/><circle cx="12" cy="6" r="3"/><path d="M4 15l5-7M20 15l-5-7"/>']]],
@@ -733,7 +734,7 @@ function cad3D(){const cv=$('#cad3d');if(!cv)return;const r=cv.getBoundingClient
  const ne=Object.keys(R.err||{}).length;
  if(!ps.length){g.fillStyle=isDark()?'#9aa6b2':'#6b737a';g.font=(W<320?'12px':'13px')+' Inter,system-ui,sans-serif';g.textAlign='center';const msg=W<320?(vi?'Chưa có khối 3D — vẽ hình kín hoặc thêm Đùn / Xoay':'No 3D solid yet — draw a closed shape or add Extrude / Revolve'):(vi?'Vẽ một hình kín, hoặc thêm tính năng 3D (Đùn / Xoay / Quét / Loft)':'Draw a closed shape, or add a 3D feature (Extrude / Revolve / Sweep / Loft)');const words=msg.split(' '),lines=[];let ln='';for(const w_ of words){const tt=ln?ln+' '+w_:w_;if(g.measureText(tt).width>W-24&&ln){lines.push(ln);ln=w_;}else ln=tt;}if(ln)lines.push(ln);lines.forEach((l,i)=>g.fillText(l,W/2,H/2+(i-(lines.length-1)/2)*16));if(info)info.textContent=ne?'⚠ '+ne:'';return;}
  const b=SO.box(ps0.length?ps0:ps),yaw=CADV.yaw,pitch=CADV.pitch,zm=CADV.zoom||1;const span=Math.max(Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2]),0.1)*1.08/zm;
- const cam={cx:(b[0]+b[3])/2+(CADV.pan3?CADV.pan3[0]:0),cy:(b[1]+b[4])/2+(CADV.pan3?CADV.pan3[1]:0),zc:(b[2]+b[5])/2,yaw,pitch,span};cam.sc=Math.min(W,H)/span*0.95;
+ const cam={cx:(b[0]+b[3])/2+(CADV.pan3?CADV.pan3[0]:0),cy:(b[1]+b[4])/2+(CADV.pan3?CADV.pan3[1]:0),zc:(b[2]+b[5])/2+(CADV.pan3?CADV.pan3[2]||0:0),yaw,pitch,span};cam.sc=Math.min(W,H)/span*0.95;CADV._sc=cam.sc;
  const mc=hexRGB(mat().color||'#b8c0c8').map(v=>v/255);
  const wire=CADV.shade===false;const capC=[0.86,0.33,0.24];const ok=wire?true:glScene(g,W,H,dpr,cam,G=>{for(const p of ps){const V=p.v;for(let i=1;i<V.length-1;i++)G.tri(V[0],V[i],V[i+1],p.cap?capC:mc,p.n);}});
  const cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
